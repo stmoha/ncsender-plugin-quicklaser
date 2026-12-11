@@ -1847,7 +1847,7 @@
   @keyframes qc-fig-tool { 0%, 4% { transform: translateY(-14px); } 14%, 22% { transform: translateY(0); } 32%, 40% { transform: translateY(26px); } 50%, 58% { transform: translateY(52px); } 68%, 78% { transform: translateY(80px); } 92%, 100% { transform: translateY(-14px); } }
   .qc-fig-a-kerf { transform-box: fill-box; transform-origin: top; animation: qc-fig-kerf 7s ease-in-out infinite; }
   @keyframes qc-fig-kerf { 0%, 14% { transform: scaleY(0); } 22%, 40% { transform: scaleY(0.33); } 41%, 58% { transform: scaleY(0.65); } 59%, 92% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .qc-fig-spin, .qc-fig-a-tool, .qc-fig-a-kerf { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .qc-fig-spin, .qc-fig-a-tool, .qc-fig-a-kerf, .qc-laser-glow { animation: none !important; } }
   /* Idle (wireIdlePause): every animation holds where it is. */
   .qc-anim-paused * { animation-play-state: paused !important; }
 
@@ -1916,6 +1916,17 @@
   .qc-bit-mode button.on { background: transparent !important; }
   @media (prefers-reduced-motion: reduce) { .qc-bit-mode .qc-slide-thumb { transition: none; } }
   .qc-field.qc-bit-hidden { display: none; }
+  /* Laser: power, feed and passes in place of the spindle's and the bit's. */
+  .qc-wrapper:not(.qc-laser-on) .qc-laser-only { display: none !important; }
+  .qc-wrapper.qc-laser-on .qc-laser-hide { display: none !important; }
+  .qc-laser-off { display: none !important; }
+  .qc-wrapper.qc-laser-on .qc-panel > .qc-header-cards .qc-row-3:has(> .qc-field.qc-laser-off) { grid-template-columns: minmax(0, 1fr); }
+  .qc-laser-switchrow { padding-bottom: 2px; }
+  /* A tab a laser can't do: still there, dimmed, and says why when tapped. */
+  .qc-nav-btn.qc-nav-off { opacity: 0.38; cursor: not-allowed; }
+  .qc-nav-btn.qc-nav-off:hover { background: transparent !important; color: var(--color-text-secondary) !important; }
+  .qc-nav-btn.qc-nav-off:hover .qc-nav-icon { color: var(--color-text-secondary); opacity: 0.75; }
+  .qc-nav-btn.qc-nav-off.active { opacity: 1; }
   button.qc-tool-row { -webkit-appearance: none; appearance: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0 !important; padding: 0 30px 0 12px !important;
     border: 1px solid var(--color-border) !important; border-radius: var(--radius-small) !important; color: var(--color-text-primary) !important; font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer;
     background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2393a2b4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 6px !important; }
@@ -2145,6 +2156,11 @@
   .qc-shp-shape .qc-relief-field { width: 100%; max-width: none; }
   .qc-shp-big .qc-shp-stock { stroke: color-mix(in srgb, var(--color-text-primary) 25%, transparent); stroke-width: 0.3; }
   .qc-shp-bit { fill: url(#qc-rect-rod); stroke: rgba(0,0,0,.35); stroke-width: 0.4; }
+  /* A laser's beam in place of the bit: a red dot with a glow, and a short hot trail behind it. */
+  .qc-laser-core { fill: #ff3a2a; stroke: #fff; stroke-opacity: .9; }
+  .qc-laser-spark { fill: #ff6a3d; }
+  .qc-laser-glow { transform-box: fill-box; transform-origin: center; animation: qc-laser-pulse 0.45s ease-in-out infinite alternate; }
+  @keyframes qc-laser-pulse { from { opacity: 0.7; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
   /* Cutter's look: the waste hatched; the slot the bit cuts opens behind it. */
   .qc-shp-big .qc-shp-hole { fill: var(--qc-m-hole); }
   /* Concentric Copies: the copies' outlines, dashed in the accent color. */
@@ -2412,10 +2428,37 @@
             </div>
           </div>
           <div class="qc-header-card">
-            <h4 class="qc-header-card-title">Spindle &amp; Coolant</h4>
-            <div class="qc-row-2">
+            <h4 class="qc-header-card-title" id="qc-spindle-title">Spindle &amp; Coolant</h4>
+            <div class="qc-coolant-toggles qc-laser-switchrow">
+              <label class="qc-switch-label" id="qc-laser-label" title="Cut with a laser instead of a bit. Like LightBurn: the program never moves Z, so focus the laser and set Z before you press Run. Power is the S of M3 (grblHAL laser mode, $32=1), Passes repeat the cut, and Keyhole, Drill, Planer, Jointer and Chamfer, which need a bit, are greyed out.">
+                <span>Laser</span>
+                <span class="qc-switch">
+                  <input type="checkbox" id="qc-laser">
+                  <span class="qc-switch-track"></span>
+                </span>
+              </label>
+            </div>
+            <div class="qc-row-2 qc-laser-only">
               <div class="qc-field">
-                <label for="qc-rpm">Spindle RPM</label>
+                <label for="qc-laser-power">Laser Power (S)</label>
+                <input class="qc-input" type="number" id="qc-laser-power" min="1" max="24000" step="10" value="100" title="The laser's power: the S of M3, in the range of grblHAL's $30 (usually 0 to 1000 for a laser). Starts low: test on scrap and raise it. 0 never turns the laser on.">
+              </div>
+              <div class="qc-field">
+                <label for="qc-laser-feed">Feed Rate</label>
+                <input class="qc-input" type="text" autocomplete="off" spellcheck="false" data-unit="feed" id="qc-laser-feed" min="1" step="1" value="1000" title="How fast the laser moves while cutting. Slower burns deeper: more passes at a higher speed are often cleaner than one slow one.">
+              </div>
+              <div class="qc-field">
+                <label for="qc-laser-passes">Passes</label>
+                <input class="qc-input" type="number" id="qc-laser-passes" min="1" max="99" step="1" value="1" title="How many times the whole shape is cut again, at the same Z. The program never moves Z.">
+              </div>
+              <div class="qc-field" id="qc-laser-beam-field">
+                <label for="qc-laser-beam">Beam Width</label>
+                <input class="qc-input" type="text" autocomplete="off" spellcheck="false" data-unit="length" id="qc-laser-beam" min="0.01" step="0.01" value="0.1" title="The width of the beam where it cuts (the kerf), at least 0.01 mm (0.0004 in). The cut is moved out or in by half of it, so an Outer cut leaves the part, and an Inner cut the opening, at the size you typed.">
+              </div>
+            </div>
+            <div class="qc-row-2 qc-laser-hide">
+              <div class="qc-field">
+                <label for="qc-rpm" id="qc-rpm-label">Spindle RPM</label>
                 <input class="qc-input" type="number" id="qc-rpm" min="0" max="24000" step="100" value="15000" title="Spindle speed. The spindle starts before the cut and stops at the end.">
               </div>
               <div class="qc-field">
@@ -2425,16 +2468,25 @@
             </div>
             <div class="qc-coolant-toggles">
               <label class="qc-switch-label" title="Turns on mist coolant (M7) while cutting.">
-                <span>Mist (M7)</span>
+                <span id="qc-mist-text">Mist (M7)</span>
                 <span class="qc-switch">
                   <input type="checkbox" id="qc-mist">
                   <span class="qc-switch-track"></span>
                 </span>
               </label>
               <label class="qc-switch-label" title="Turns on flood coolant (M8) while cutting.">
-                <span>Flood (M8)</span>
+                <span id="qc-flood-text">Flood (M8)</span>
                 <span class="qc-switch">
                   <input type="checkbox" id="qc-flood">
+                  <span class="qc-switch-track"></span>
+                </span>
+              </label>
+            </div>
+            <div class="qc-coolant-toggles qc-laser-only">
+              <label class="qc-switch-label" title="After the last pass, lift to Safe Z. Off: Z stays where it is, as the laser was focused, which is what a laser job usually wants.">
+                <span>Lift to Safe Z at End</span>
+                <span class="qc-switch">
+                  <input type="checkbox" id="qc-laser-lift">
                   <span class="qc-switch-track"></span>
                 </span>
               </label>
@@ -4252,6 +4304,9 @@
     // bit picked from the tool table starts the program with M6 T<n>.
     atc: false,
     toolById: false,
+    // The Laser switch as the operator left it (a laser picked from the
+    // tool table turns it on whatever this says: see laserOn).
+    laserPick: false,
     // The work offset in use (machine mm) when homed, for the travel check.
     wco: null
   };
@@ -4406,6 +4461,9 @@
     updateUnitBadges();
     wireUnitFields();
     wireArrowKeySteps();
+    // Before the remembered tab is opened: a laser can't open some.
+    applyLaserMode();
+    wireLaser();
     // The tab in view only; each other one as it's opened (switchTab).
     if (PATTERN_LABEL_TABS.indexOf(TAB_PREFIX[state.currentTab]) >= 0) updatePatternAngleLabels(TAB_PREFIX[state.currentTab]);
     wireTabs();
@@ -4646,12 +4704,13 @@
     $('qc-shapes-toggle').addEventListener('click', function() {
       var sub = $('qc-shapes-sub');
       if (document.querySelector('#qc-shapes-sub .qc-nav-btn.active')) { setShapesOpen(!sub.classList.contains('open')); return; }
-      (lastShapeBtn || sub.querySelector('.qc-nav-btn')).click();
+      (lastShapeBtn && !lastShapeBtn.classList.contains('qc-nav-off') ? lastShapeBtn : sub.querySelector('.qc-nav-btn:not(.qc-nav-off)')).click();
     });
     $('qc-shapes-sub').addEventListener('transitionend', moreBelow);
     var btns = document.querySelectorAll('.qc-nav-btn[data-tab]');
     btns.forEach(function(btn) {
-      btn.addEventListener('click', function() {
+      btn.addEventListener('click', function(evt) {
+        if (laserNavRefused(btn, evt)) return;
         var view = btn.getAttribute('data-tab'), menu = KIND_MENUS[view] && $(KIND_MENUS[view]);
         var set = function(m, value) {
           if (!m || m.value === value) return;
@@ -4758,6 +4817,12 @@
     if (!away) { toolSummary.hidden = true; return; }
     var esc = function(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
     var u = state.unitLabel, t = bitTool(), mat = $('qc-material');
+    if (laserOn()) {
+      var lp = ['Laser <b>S' + esc($('qc-laser-power').value) + '</b>', 'Feed <b>' + esc($('qc-laser-feed').value) + '</b> ' + u + '/min', '<b>' + esc($('qc-laser-passes').value) + '</b> pass' + (num('qc-laser-passes', 1) === 1 ? '' : 'es')];
+      toolSummary.innerHTML = lp.map(function(p) { return '<span>' + p + '</span>'; }).join('') + '<span class="qc-tool-summary-up">Edit \u2191</span>';
+      toolSummary.hidden = false;
+      return;
+    }
     var parts = [(t.n ? '<b>T' + t.n + '</b> ' : '') + 'Bit <b>' + esc($('qc-bit').value) + ' ' + u + '</b>'];
     if (!$('qc-feed').disabled) parts.push('Feed <b>' + esc($('qc-feed').value) + '</b> ' + u + '/min');
     parts.push('Plunge <b>' + esc($('qc-plunge').value) + '</b> ' + u + '/min');
@@ -4982,6 +5047,16 @@
     wake();
   }
   var num = function(id, def) {
+    if (id === 'qc-bit' && state.laserPick && !numBusy) {
+      numBusy = true;
+      try { if (!laserFromTool()) id = 'qc-laser-beam'; } finally { numBusy = false; }
+    }
+    return numOf(id, def);
+  };
+  // laserFromTool reads the tool through num itself.
+  var numBusy = false;
+  // A field as it stands, whatever the laser is doing.
+  var numOf = function(id, def) {
     var el = $(id);
     var v = el.getAttribute('data-unit')
       ? parseUnitValue(el.value, state.isImperial, el.getAttribute('data-unit'))
@@ -5150,6 +5225,10 @@
         'qc-plunge':      { min: 0.1,   max: 500,     label: 'Plunge Rate' },
         'qc-rpm':         { min: 0,     max: 24000,   label: 'Spindle RPM',   integer: true },
         'qc-delay':       { min: 0,     max: 30,      label: 'Spindle Delay', integer: true },
+        'qc-laser-feed':  { min: 0.1,   max: 5000,    label: 'Feed Rate' },
+        'qc-laser-power': { min: 1,     max: 24000,   label: 'Laser Power',   integer: true },
+        'qc-laser-passes': { min: 1,    max: 99,      label: 'Passes',        integer: true },
+        'qc-laser-beam':  { min: 0.0004, max: 0.2,   label: 'Beam Width' },
         // Rectangle
         'qc-rect-stepover': { min: 1,   max: 90,      label: 'Stepover',      integer: true },
         'qc-rect-pattern-x-dist':  { min: -200, max: 200, label: 'Pattern X Spacing' },
@@ -5316,6 +5395,10 @@
       'qc-feed':        { min: 1,     max: 12000,  label: 'Feed Rate' },
       'qc-plunge':      { min: 1,     max: 12000,  label: 'Plunge Rate' },
       'qc-rpm':         { min: 0,     max: 24000,  label: 'Spindle RPM',   integer: true },
+      'qc-laser-feed':  { min: 1,     max: 100000, label: 'Feed Rate' },
+      'qc-laser-power': { min: 1,     max: 24000,  label: 'Laser Power',   integer: true },
+      'qc-laser-passes': { min: 1,    max: 99,     label: 'Passes',        integer: true },
+      'qc-laser-beam':  { min: 0.01,  max: 5,      label: 'Beam Width' },
       'qc-delay':       { min: 0,     max: 30,     label: 'Spindle Delay', integer: true },
       // Rectangle
       'qc-rect-stepover': { min: 1,   max: 90,     label: 'Stepover',      integer: true },
@@ -5488,7 +5571,7 @@
     if (n < rules.min)                             return rules.label + ' must be at least ' + rules.min + units;
     // The machine's own limits, when known, said in place of a higher field
     // limit: its max rates ($110/$111, $112) and Z travel ($132).
-    var limit = id === 'qc-feed' ? [state.maxFeedMm, 'the machine\u2019s max feed ($110/$111)']
+    var limit = id === 'qc-feed' || id === 'qc-laser-feed' ? [state.maxFeedMm, 'the machine\u2019s max feed ($110/$111)']
       : id === 'qc-plunge' ? [state.maxPlungeMm, 'the machine\u2019s max Z rate ($112)']
       : /^qc-[a-z]+-depth$/.test(id) ? [state.zTravelMm, 'the machine\u2019s Z travel ($132)'] : null;
     if (limit && limit[0] > 0) {
@@ -5500,6 +5583,7 @@
       if (state.spindleMax > 0 && n > state.spindleMax) return rules.label + ' is more than the spindle\u2019s max ($30), ' + state.spindleMax;
       if (state.spindleMin > 0 && n < state.spindleMin) return rules.label + ' is less than the spindle\u2019s min ($31), ' + state.spindleMin + ' (0: no spindle)';
     }
+    if (id === 'qc-laser-power' && state.spindleMax > 0 && n > state.spindleMax) return rules.label + ' is more than the max S ($30), ' + state.spindleMax;
     if (n > rules.max)                             return rules.label + ' must not exceed ' + rules.max + units;
 
     // A Jointer trim wider than the bit would leave a strip uncut between
@@ -6516,6 +6600,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       return limits(step);
     }
     if (id === 'qc-rpm') return limits(1000);
+    if (id === 'qc-laser-power') return limits(10);
     if (id === 'qc-drl-dwell') return limits(0.1);
     if (/-stepover$/.test(id)) return limits(5);
     if (/-(total-angle|sweep)$/.test(id)) return limits(15);
@@ -6593,7 +6678,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   }
 
   function readCommonParams() {
-    return {
+    var p = {
       bitDiameter:    num('qc-bit', 0),
       feedRate:       num('qc-feed', 0),
       plungeFeedRate: num('qc-plunge', 0),
@@ -6605,14 +6690,142 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       toolName:       bitToolName(),
       toolType:       bitToolType(),
       toolMaxPlungeMm: bitToolInfo().fluteMm,
-      // A laser (no tool type for one yet) goes straight down at each
-      // start like a pen; it keeps its M3, whose S is its power.
-      straightIn:     bitToolIsLaser() ? 'laser' : ''
+      // A laser never moves Z: its program is Z-free, its S is its power.
+      straightIn:     laserOn() ? 'laser' : '',
+      passes:         Math.max(1, Math.floor(num('qc-laser-passes', 1))),
+      laserLift:      $('qc-laser-lift').checked
     };
+    // A laser's own Feed Rate and Power stand in for the bit's, which stay as
+    // they were for when the laser is off.
+    if (laserOn()) {
+      p.feedRate = p.plungeFeedRate = num('qc-laser-feed', 0);
+      p.spindleRpm = num('qc-laser-power', 0);
+      p.spindleDelay = 0;
+    }
+    return p;
   }
-  function bitToolIsLaser() {
+
+  // ============================== Laser ==============================
+  // A laser works the way LightBurn does: the program never moves Z, so the
+  // beam is focused wherever Z is when Run is pressed. Its power is the S of
+  // M3, the passes repeat the shape at that Z, and it can lift to Safe Z once
+  // at the end. On with the Laser switch, or when the tool picked from the
+  // tool table is a laser (its type, or "laser" in its name). It has no bit,
+  // so what needs one (Keyhole, Drill, Planer, Jointer, Chamfer) stays in the
+  // sidebar, dimmed, and says why when tapped.
+  var LASER_NO_TABS = {
+    keyhole: 'A keyhole slot is cut with a keyhole bit, which a laser doesn\u2019t have.',
+    drill:   'A laser doesn\u2019t drill: there\u2019s no bit to plunge and peck.',
+    planer:  'A laser doesn\u2019t surface: there\u2019s no bit to take a layer off, and Z never moves.',
+    jointer: 'A laser doesn\u2019t joint an edge: there\u2019s no bit to trim it with.',
+    chamfer: 'A chamfer takes a spinning V-bit, which a laser can\u2019t cut.'
+  };
+  var LASER_SWITCH_TITLE = null;
+  var laserSeen = null;
+  function laserFromTool() {
     var t = bitToolInfo();
     return t.type === 'laser' || /\blaser\b/i.test(t.name || '');
+  }
+  function laserOn() { return !!state.laserPick || laserFromTool(); }
+  // Why a laser can't use this tab (its data-tab, or 'chamfer'), or ''.
+  function laserWhyNot(view) { return laserOn() && LASER_NO_TABS[view] || ''; }
+  function navView(b) { return b.id === 'qc-nav-chamfer' ? 'chamfer' : b.getAttribute('data-tab'); }
+  function applyLaserNav() {
+    document.querySelectorAll('.qc-nav-btn[data-tab], #qc-nav-chamfer').forEach(function(b) {
+      if (b.dataset.title0 == null) b.dataset.title0 = b.getAttribute('title') || '';
+      var why = laserWhyNot(navView(b));
+      b.classList.toggle('qc-nav-off', !!why);
+      if (why) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('title', (b.dataset.title0 || b.textContent.trim()) + ': ' + why); }
+      else { b.removeAttribute('aria-disabled'); if (b.dataset.title0) b.setAttribute('title', b.dataset.title0); else b.removeAttribute('title'); }
+    });
+  }
+  // A click on a dimmed tab: says why, and goes no further.
+  function laserNavRefused(btn, evt) {
+    if (!btn.classList.contains('qc-nav-off')) return false;
+    // Under the Laser switch, where it's turned off: the sidebar's edge would clip it.
+    if (!evt || evt.isTrusted) showTooltip($('qc-laser-label'), (btn.dataset.title0 || btn.textContent.trim()) + ': ' + LASER_NO_TABS[navView(btn)] + ' Turn Laser off to use it.', TOOLTIP_OK, true);
+    return true;
+  }
+  var LASER_FIELD_IDS = /^qc-(rect|circ|poly|slt|cut)-(depth|step)$/;
+  function applyLaserMode() {
+    var sw = $('qc-laser');
+    if (!sw) return;
+    var fromTool = laserFromTool(), on = laserOn();
+    var label = $('qc-laser-label');
+    if (LASER_SWITCH_TITLE == null) LASER_SWITCH_TITLE = label.getAttribute('title');
+    sw.checked = on;
+    sw.disabled = fromTool;
+    label.setAttribute('title', fromTool ? 'The tool picked from the tool table is a laser, so this is on while it\u2019s picked.' : LASER_SWITCH_TITLE);
+    ROOT.classList.toggle('qc-laser-on', on);
+    $('qc-spindle-title').textContent = on ? 'Laser & Air Assist' : 'Spindle & Coolant';
+    var feedLabel = ROOT.querySelector('label[for="qc-laser-feed"]');
+    if (feedLabel) feedLabel.textContent = 'Feed Rate (' + state.unitLabel + '/min)';
+    $('qc-mist-text').textContent = on ? 'Air Assist (M7)' : 'Mist (M7)';
+    $('qc-flood-text').textContent = on ? 'Air Assist (M8)' : 'Flood (M8)';
+    // Tool card: the beam's width, in place of a bit's diameter, and no
+    // feeds, plunge or material (they're the laser's own, below).
+    var bitLabel = ROOT.querySelector('.qc-bit-label'), bit = $('qc-bit');
+    if (bitLabel) {
+      if (bitLabel.dataset.text == null) bitLabel.dataset.text = bitLabel.textContent;
+      bitLabel.textContent = on ? 'Beam Width' : (state.chamferMode && chamferTab() ? 'V-Bit Diameter' : bitLabel.dataset.text);
+    }
+    if (bit.dataset.title0 == null) bit.dataset.title0 = bit.title;
+    bit.title = on ? 'The width of the beam where it cuts (the kerf). The cut is moved out or in by half of it, so the part comes out on size. 0 cuts on the line.' : bit.dataset.title0;
+    ['qc-feed', 'qc-plunge'].forEach(function(id) { $(id).closest('.qc-field').classList.toggle('qc-laser-off', on); });
+    var material = ROOT.querySelector('.qc-material-row');
+    if (material) material.classList.toggle('qc-laser-off', on);
+    var toolCard = $('qc-common-cards').querySelector('.qc-header-card');
+    if (toolCard) toolCard.classList.toggle('qc-laser-off', on && !fromTool);
+    $('qc-laser-beam-field').classList.toggle('qc-laser-off', fromTool);
+    // Depth: a laser's passes are in the Laser card, and the side view of
+    // passes down into the stock has nothing to show.
+    ROOT.querySelectorAll('input[id$="-depth"], input[id$="-step"]').forEach(function(el) {
+      if (LASER_FIELD_IDS.test(el.id)) el.closest('.qc-field').classList.toggle('qc-laser-off', on);
+    });
+    ROOT.querySelectorAll('.qc-section-card').forEach(function(card) {
+      var title = card.querySelector('.qc-card-title');
+      if (title && title.textContent.trim() === 'Depth') card.classList.toggle('qc-laser-off', on);
+    });
+    ROOT.querySelectorAll('#qc-rect-side, #qc-circ-side, #qc-poly-side, #qc-slt-side, #qc-cut-side').forEach(function(svg) {
+      var fig = svg.closest('.qc-cut-fig');
+      if (fig) fig.classList.toggle('qc-laser-off', on);
+    });
+    // A laser has no corners to relieve, and leaves no tabs.
+    ROOT.querySelectorAll('.qc-relief-field').forEach(function(f) { f.classList.toggle('qc-laser-off', on); });
+    applyLaserNav();
+    laserSeen = on;
+    // Left on a tab it can't do (or Chamfer): to Rectangle, and says so.
+    var here = state.chamferMode ? 'chamfer' : state.currentTab, why = laserWhyNot(here);
+    if (why) {
+      var rect = document.querySelector('.qc-nav-btn[data-tab="rectangle"][data-kind="rectangle"]');
+      if (rect) {
+        rect.click();
+        setTimeout(function() { showTooltip($('qc-laser-label'), why + ' Moved to Rectangle.', TOOLTIP_OK, true); }, 0);
+      }
+    }
+  }
+  // After the switch is tapped, or a tool picked: redraw what depends on it.
+  function laserChanged() {
+    applyLaserMode();
+    laserRedraw();
+  }
+  function laserRedraw() {
+    redrawChamferShape(state.currentTab);
+    schedulePatternPreview();
+    scheduleRunNote();
+    setTimeout(updateToolSummary, 0);
+  }
+  function wireLaser() {
+    $('qc-laser').addEventListener('change', function(evt) {
+      state.laserPick = $('qc-laser').checked;
+      laserChanged();
+    });
+    ['qc-laser-power', 'qc-laser-feed', 'qc-laser-passes', 'qc-laser-lift'].forEach(function(id) {
+      $(id).addEventListener('input', function() { scheduleRunNote(); });
+      $(id).addEventListener('change', function() { scheduleRunNote(); });
+    });
+    // The beam width is the cut's size, so the previews follow it.
+    $('qc-laser-beam').addEventListener('input', laserRedraw);
   }
 
   function readRectangleForm() {
@@ -8300,7 +8513,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
 
   function tabsApply(prefix) {
     var cut = $('qc-' + prefix + '-cut-type').value;
-    return cut !== 'clearing' && cut !== 'center' && !tabsHoldNothing(prefix);
+    // A laser leaves none: Z never moves.
+    return !laserOn() && cut !== 'clearing' && cut !== 'center' && !tabsHoldNothing(prefix);
   }
 
   // An Inner (perimeter) cut no more than two bit widths across: nothing
@@ -8321,7 +8535,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // Generator tab settings, or null when the switch is off or there's
   // nothing for them to hold.
   function readTabsForm(prefix) {
-    if (!$('qc-' + prefix + '-tabs-enable').checked || tabsHoldNothing(prefix)) return null;
+    if (laserOn() || !$('qc-' + prefix + '-tabs-enable').checked || tabsHoldNothing(prefix)) return null;
     return {
       count:  Math.floor(num('qc-' + prefix + '-tabs-count', 4)),
       width:  num('qc-' + prefix + '-tabs-width', 0),
@@ -9374,6 +9588,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function traceProgram(gcode) {
     var moves = [], plunges = [], copies = [];
     var pos = { x: 0, y: 0, z: 0 }, mode = 0;
+    // A laser program never has a Z word: its cuts are every G1/G2/G3, and a
+    // cut starts where the beam leaves a rapid (as a bit plunges).
+    var laser = /^\(Laser: Z is never moved/m.test(gcode), lit = false;
     var lines = gcode.split('\n');
     var line;
     var word = function(letter) {
@@ -9392,7 +9609,11 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var next = { x: x === null ? pos.x : x, y: y === null ? pos.y : y, z: z === null ? pos.z : z };
       if (pos.z >= 0 && next.z < 0) plunges.push({ x: next.x, y: next.y });
       var movesXY = next.x !== pos.x || next.y !== pos.y;
-      if (movesXY && mode !== 0 && Math.min(pos.z, next.z) < 0) {
+      if (laser && movesXY) {
+        if (mode === 0) lit = false;
+        else if (!lit) { plunges.push({ x: pos.x, y: pos.y }); lit = true; }
+      }
+      if (movesXY && mode !== 0 && (laser || Math.min(pos.z, next.z) < 0)) {
         if (mode === 1) {
           moves.push({ x0: pos.x, y0: pos.y, x1: next.x, y1: next.y });
         } else {
@@ -9768,7 +9989,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // canonical mm / mm-per-min; DOM shows active-unit values.
   function readToolFromInputs() {
     return {
-      bitDiameter:    displayToMm(num('qc-bit', 0)),
+      bitDiameter:    displayToMm(numOf('qc-bit', 0)),
       feedRate:       feedMm('qc-feed'),
       plungeFeedRate: feedMm('qc-plunge'),
       toolNumber:     bitTool().n,
@@ -9968,6 +10189,14 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (common.spindleDelay != null)   $('qc-delay').value  = common.spindleDelay;
     if (common.mistM7 != null)         $('qc-mist').checked  = !!common.mistM7;
     if (common.floodM8 != null)        $('qc-flood').checked = !!common.floodM8;
+    // The laser's own power, feed, passes and lift; a program loaded from
+    // File Manager says whether it was a laser either way.
+    if (common.laser != null || loaded) state.laserPick = !!common.laser;
+    if (common.laserPower != null)     $('qc-laser-power').value  = common.laserPower;
+    if (common.laserFeed > 0)          writeFeed('qc-laser-feed', common.laserFeed);
+    if (common.laserPasses >= 1)       $('qc-laser-passes').value = Math.floor(common.laserPasses);
+    if (common.laserBeam >= 0)         $('qc-laser-beam').value   = roundDisplay(mmToDisplay(common.laserBeam));
+    if (common.laserLift != null)      $('qc-laser-lift').checked = !!common.laserLift;
     if (!loaded && common.flutes >= 1 && common.flutes <= 4) state.flutes = Math.round(common.flutes);
     // Before anything is saved, MDF / Plywood's starting feeds for each
     // tab's first bit.
@@ -10297,13 +10526,21 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // distances + feed rates back to mm before persisting so switching
     // the app's unit later doesn't reinterpret the saved numbers.
     var common = {
-      bitDiameter:    displayToMm(params.bitDiameter),
+      bitDiameter:    displayToMm(numOf('qc-bit', 0)),
       feedRate:       feedMm('qc-feed'),
       plungeFeedRate: feedMm('qc-plunge'),
-      spindleRpm:     params.spindleRpm,
-      spindleDelay:   params.spindleDelay,
+      // A laser's power is in params.spindleRpm while it's on: the bit's
+      // spindle settings are the fields' own, which it leaves alone.
+      spindleRpm:     laserOn() ? num('qc-rpm', 0) : params.spindleRpm,
+      spindleDelay:   laserOn() ? num('qc-delay', 0) : params.spindleDelay,
       mistM7:         params.mistM7,
-      floodM8:        params.floodM8
+      floodM8:        params.floodM8,
+      laser:          !!state.laserPick,
+      laserPower:     num('qc-laser-power', 100),
+      laserFeed:      feedMm('qc-laser-feed'),
+      laserPasses:    Math.max(1, Math.floor(num('qc-laser-passes', 1))),
+      laserBeam:      displayToMm(num('qc-laser-beam', 0)),
+      laserLift:      $('qc-laser-lift').checked
     };
     if (params.chamfer) common.chamfer = packChamfer();
     // saveSettings PATCHES the shape it was called for — the other
@@ -10312,7 +10549,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // this shape's own `tool` sub-object so each shape stays independent.
     var body = { common: common };
     var toolForShape = {
-      bitDiameter:    displayToMm(params.bitDiameter),
+      bitDiameter:    displayToMm(numOf('qc-bit', 0)),
       feedRate:       feedMm('qc-feed'),
       plungeFeedRate: feedMm('qc-plunge'),
       toolNumber:     bitTool().n,
@@ -10513,7 +10750,9 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       shape: saved.shape,
       settings: saved.settings,
       common: { spindleRpm: saved.common.spindleRpm, spindleDelay: saved.common.spindleDelay,
-                mistM7: saved.common.mistM7, floodM8: saved.common.floodM8, chamfer: saved.common.chamfer }
+                mistM7: saved.common.mistM7, floodM8: saved.common.floodM8, chamfer: saved.common.chamfer,
+                laser: saved.common.laser, laserPower: saved.common.laserPower, laserFeed: saved.common.laserFeed,
+                laserPasses: saved.common.laserPasses, laserBeam: saved.common.laserBeam, laserLift: saved.common.laserLift }
     });
     var b64 = btoa(unescape(encodeURIComponent(json)));
     var out = ['', '', '(QuickCut settings - used by Load)'];
@@ -10710,6 +10949,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var before = snapshotForm();
       try {
         hydrateSavedSettings(loaded);
+        applyLaserMode();
         var bad = Array.prototype.some.call(ROOT.querySelectorAll('input, select'), function(el) {
           return /^(NaN|undefined|null)$/.test(el.value);
         });
@@ -11389,7 +11629,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var bitLabel = ROOT.querySelector('.qc-bit-label');
     if (bitLabel) {
       if (bitLabel.dataset.text == null) bitLabel.dataset.text = bitLabel.textContent;
-      bitLabel.textContent = on && chamferTab() ? 'V-Bit Diameter' : bitLabel.dataset.text;
+      bitLabel.textContent = laserOn() ? 'Beam Width' : on && chamferTab() ? 'V-Bit Diameter' : bitLabel.dataset.text;
     }
     var hint = $('qc-drl-hint');
     if (hint.dataset.cut == null) hint.dataset.cut = hint.innerHTML;
@@ -11593,6 +11833,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     if (b) b.textContent = k.value === 'rectangle' ? 'Rect' : k.options[k.selectedIndex].textContent;
   }
   function enterChamfer(target, source) {
+    // A chamfer takes a spinning V-bit.
+    if (laserOn()) return;
     if (!CHAMFER_TABS[target] || !CHAMFER_READY[target]) target = 'drill';
     state.enteringChamfer = true;
     switchTab(target);
@@ -11684,7 +11926,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   function wireChamferTab() {
     // A bit typed or picked is the one meant for the chamfer.
     $('qc-bit').addEventListener('input', function() { state.chamferBitStale = null; });
-    $('qc-nav-chamfer').addEventListener('click', function() {
+    $('qc-nav-chamfer').addEventListener('click', function(evt) {
+      if (laserNavRefused($('qc-nav-chamfer'), evt)) return;
       if (state.chamferMode) return;
       enterChamfer(CHAMFER_READY[state.currentTab] ? state.currentTab : 'drill');
     });
@@ -11822,6 +12065,42 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       cap.setAttribute('textLength', room.toFixed(2));
       cap.setAttribute('lengthAdjust', 'spacingAndGlyphs');
     }
+  }
+  // ---- A laser in the previews ----
+  // Drawn as it is: the kerf at its true width (a hairline gets a least stroke
+  // so it can be seen, on the true path), and in place of the bit a red dot with
+  // a glow and a short hot trail behind it. A Pocket is rings a beam apart, far
+  // more than a drawing can hold, so its rings are spaced for the eye and drawn
+  // as wide as that.
+  var LASER_KERF_MIN = 0.3, LASER_RING_STEP = 0.7;
+  var LASER_SPARKS = 8, LASER_SPARK_GAP = 1.0;
+  // The beam along path `d` (held once, in defs, for every dot to follow).
+  // kt/kp: the dot's keyTimes and keyPoints on it; dur: its loop, in seconds;
+  // perUnit: the share of the loop one unit of the path takes, which sets how
+  // far behind it the trail's dots keep; lit: [keyTime, 1 or 0] for when the
+  // beam is on; k: this view's unit against the shape views' (1).
+  function laserBeamSvg(id, d, dur, kt, kp, perUnit, lit, k) {
+    k = k || 1;
+    var f4 = function(v) { return v.toFixed(4); };
+    // The dot's run, `shift` of the loop later: its breakpoints after the first move over.
+    var run = function(shift) {
+      var t = kt.map(function(v, i) { return i === 0 || i === kt.length - 1 ? v : v + shift; });
+      for (var i = 1; i < t.length; i++) t[i] = Math.min(1, Math.max(t[i], t[i - 1] + (i < t.length - 1 ? 0.0001 : 0)));
+      return '<animateMotion dur="' + dur.toFixed(2) + 's" repeatCount="indefinite" calcMode="linear" keyPoints="' + kp.map(f4).join(';') +
+        '" keyTimes="' + t.map(f4).join(';') + '"><mpath href="#' + id + '-p" xlink:href="#' + id + '-p"/></animateMotion>';
+    };
+    var sparks = '';
+    for (var j = LASER_SPARKS; j >= 1; j--) {
+      var q = j / (LASER_SPARKS + 1);
+      sparks += '<circle class="qc-laser-spark" r="' + f4(0.6 * k * (1 - 0.75 * q)) + '" opacity="' + f4(0.9 * (1 - q)) + '">' + run(perUnit * LASER_SPARK_GAP * k * j) + '</circle>';
+    }
+    var head = '<g><circle class="qc-laser-glow" r="' + f4(2.1 * k) + '" fill="url(#' + id + '-g)"/>' +
+      '<circle class="qc-laser-core" r="' + f4(0.55 * k) + '" stroke-width="' + f4(0.16 * k) + '"/>' + run(0) + '</g>';
+    var on = lit ? '<animate attributeName="opacity" calcMode="discrete" values="' + lit.map(function(p) { return p[1]; }).join(';') + '" keyTimes="' +
+      lit.map(function(p) { return f4(p[0]); }).join(';') + '" dur="' + dur.toFixed(2) + 's" repeatCount="indefinite"/>' : '';
+    return '<defs><path id="' + id + '-p" d="' + d + '"/><radialGradient id="' + id + '-g"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>' +
+      '<stop offset=".22" stop-color="#ff4a36"/><stop offset=".55" stop-color="#ff2a1a" stop-opacity=".45"/><stop offset="1" stop-color="#ff1a0d" stop-opacity="0"/></radialGradient></defs>' +
+      '<g class="qc-laser-beam" pointer-events="none">' + sparks + head + on + '</g>';
   }
   function shapePreviewDefs(idPrefix) {
     // Open V-style arrowhead — two strokes meeting at the tip
@@ -12578,6 +12857,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
   // Fill in the starting feeds for the Material (and the Flutes) picked;
   // quiet when that's from a new Bit Diameter or Flutes rather than a pick.
   function fillStartingFeeds(quiet) {
+    // A laser has its own feed and power: no chip to size them by.
+    if (laserOn()) return;
     var v = $('qc-material').value, feed = $('qc-feed');
     // A pen or drag knife needs no material.
     var pen = penTool();
@@ -12965,6 +13246,14 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       : '<span class="qc-tool-row-empty">' + (state.tools && !state.tools.length ? 'No tools in the tool table' : 'Pick a tool') + '</span>';
     btn.title = (t ? 'T' + t.n + ' ' + (t.name || 'Tool ' + t.n) + '\n' + roundDisplay(mmToDisplay(t.mm)) + ' ' + state.unitLabel + ' · ' + toolDetails(t) + '\n' : '') + 'Opens ncSender’s tool table: the program starts with a tool change to the tool you pick (M6 T).';
     if (toolPop.open) renderToolList();
+    applyLaserModeSoon();
+  }
+  // The tool in the Tool card may be a laser (or stop being one): the dialog
+  // follows, once, after the call that picked it has finished.
+  function applyLaserModeSoon() {
+    if (laserOn() === laserSeen) return;
+    laserSeen = laserOn();
+    setTimeout(function() { if (rootAlive()) laserChanged(); }, 0);
   }
   // The Tool card takes a tool from the table: flutes first, so the bit's
   // new feeds use them. Returns the flutes.
@@ -14074,9 +14363,16 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var mcx = (mb.x0 + mb.x1) / 2, mcy = (mb.y0 + mb.y1) / 2;
     // A small bit is drawn bigger, to be seen; its path, its cut and its far
     // edge go with it, so the cut stays wholly off the part's edge.
-    if (bitV > 0 && !chf && bitV * s < 1.6) {
+    if (bitV > 0 && !chf && !laserOn() && bitV * s < 1.6) {
       bitV = 1.6 / s;
       if (!relief && cutType !== 'outer') CR = Math.max(Math.max(0, num('qc-rect-corner', 0)), bitV / 2);
+    }
+    // A laser's kerf is drawn at its true width (least a hairline that shows);
+    // a Pocket's rings are as wide as their spacing, to read as filled.
+    var ringW = 0;
+    function kerfWidth(c) {
+      var w = c.wid || bitV * s;
+      return laserOn() ? Math.max(w, LASER_KERF_MIN, c.ring ? ringW : 0) : w;
     }
     if (chf && sized && num('qc-chamfer-width', 0) > 0) cwV = Math.min(0.8 / s, 0.12 * Math.min(W, H));
     function V(m) { return { x: (m.x - mcx) * s, y: -(m.y - mcy) * s }; }
@@ -14156,10 +14452,11 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       // Pocket: a helix bores the middle, then rings from the inside out,
       // Stepover apart; only the last keeps the corner radius.
       var rb = bitV / 2 * s, step = Math.min(Math.max(0.05, num('qc-rect-stepover', 40) / 100) * bitV * s, rb * (1 + Math.SQRT1_2));
+      if (laserOn()) { step = Math.max(step, LASER_RING_STEP); ringW = step; }
       var hr = Math.min(rb * 0.6, w / 2 + half - 0.01, h / 2 + half - 0.01), c0 = Ti(0, 0);
       if (hr > rb * 0.1) {
         var ha = Ti(hr, 0), hb = Ti(-hr, 0);
-        cuts.push({ i: i, d: 'M' + F(ha.x) + ',' + F(ha.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(hb.x) + ',' + F(hb.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(ha.x) + ',' + F(ha.y), len: 2 * Math.PI * hr });
+        cuts.push({ i: i, d: 'M' + F(ha.x) + ',' + F(ha.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(hb.x) + ',' + F(hb.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(ha.x) + ',' + F(ha.y), len: 2 * Math.PI * hr, ring: true });
       }
       var rings = [], off = 0, hw = w / 2 + half, hh = h / 2 + half;
       while (hw - off > 0 && hh - off > 0) {
@@ -14170,7 +14467,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       }
       rings.reverse().forEach(function(g, k) {
         var d = ringPath(Ti, g, k === rings.length - 1 ? cr + half : 0);
-        if (d) cuts.push({ i: i, d: d, len: loopLen(g) });
+        if (d) cuts.push({ i: i, d: d, len: loopLen(g), ring: true });
       });
     });
     var cwCut = cutsClockwiseNow('rect', cutType);
@@ -14222,7 +14519,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       var d = c.d, a = c.a, b = c.b;
       var kt = [0, a, b, 1].map(function(t, k, arr) { return k && t <= arr[k - 1] ? arr[k - 1] + 0.0001 : t; });
       kt[3] = 1;
-      return '<path class="' + (c.cls || 'qc-shp-kerfcut') + '" d="' + d + '" pathLength="100" stroke-width="' + F(c.wid || bitV * s) + '"' +
+      return '<path class="' + (c.cls || 'qc-shp-kerfcut') + '" d="' + d + '" pathLength="100" stroke-width="' + F(kerfWidth(c)) + '"' +
         (live ? ' stroke-dasharray="102 102" stroke-dashoffset="102"><animate attributeName="stroke-dashoffset" values="102;102;0;0" keyTimes="' +
           kt.map(function(t) { return t.toFixed(4); }).join(';') + '" dur="' + loopT.toFixed(2) + 's" repeatCount="indefinite"/></path>' : '/>');
     }
@@ -14357,6 +14654,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // The bit going round each copy in turn, on its center line.
     function rectBit() {
       if (!live) return '';
+      if (laserOn()) return laserBeamSvg('qc-rect-laser', paths.join(' '), loopT, [0, cutF, 1], [0, 1, 1], cutF / totalLen, [[0, 1], [cutF, 0]]);
       var br = Math.max(0.8, chf ? 1.6 : bitV / 2 * s), ds = paths;
       // Chamfering, the V-bit runs off the edge, over the cut: its rim on
       // the bevel's inner line (Outside: centered outside the part;
@@ -14450,9 +14748,16 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var mcx = (mb.x0 + mb.x1) / 2, mcy = (mb.y0 + mb.y1) / 2;
     // A small bit is drawn bigger, to be seen; its path, its cut and its far
     // edge go with it, so the cut stays wholly off the part's edge.
-    if (bitV > 0 && bitV * s < 1.6 && !chf) {
+    if (bitV > 0 && bitV * s < 1.6 && !chf && !laserOn()) {
       bitV = 1.6 / s;
       if (!relief && cutType !== 'outer' && !sh.smooth) CR = Math.min(Math.max(sh.typedCR, bitV / 2), sh.mostCR || bitV / 2);
+    }
+    // A laser's kerf is drawn at its true width (least a hairline that shows);
+    // a Pocket's rings are as wide as their spacing, to read as filled.
+    var ringW = 0;
+    function kerfWidth(c) {
+      var w = c.wid || bitV * s;
+      return laserOn() ? Math.max(w, LASER_KERF_MIN, c.ring ? ringW : 0) : w;
     }
     if (chf && num('qc-chamfer-width', 0) > 0) cwV = Math.min(0.8 / s, 0.12 * Math.min(Wb, Hb));
     function V(m) { return { x: (m.x - mcx) * s, y: -(m.y - mcy) * s }; }
@@ -14517,6 +14822,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         return;
       }
       var rb = bitV / 2 * s, step = Math.min(Math.max(0.05, num('qc-' + sh.prefix + '-stepover', 40) / 100) * bitV * s, rb * (1 + Math.SQRT1_2));
+      if (laserOn()) { step = Math.max(step, LASER_RING_STEP); ringW = step; }
       var left = (sh.deep || 0) * s + half, rings = [], off = 0;
       while (left - off > 0) {
         rings.push(half - off);
@@ -14534,12 +14840,12 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         var c0 = { x: cx / n, y: cy / n }, hr = Math.min(rb * 0.6, Math.max(0, left - off + rb) * 0.6);
         if (hr > rb * 0.1) {
           var ha = L(Ti, c0.x + hr / s, c0.y), hb = L(Ti, c0.x - hr / s, c0.y);
-          cuts.push({ i: i, d: 'M' + F(ha.x) + ',' + F(ha.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(hb.x) + ',' + F(hb.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(ha.x) + ',' + F(ha.y), len: 2 * Math.PI * hr });
+          cuts.push({ i: i, d: 'M' + F(ha.x) + ',' + F(ha.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(hb.x) + ',' + F(hb.y) + ' A' + F(hr) + ',' + F(hr) + ' 0 0 0 ' + F(ha.x) + ',' + F(ha.y), len: 2 * Math.PI * hr, ring: true });
         }
       }
       rings.reverse().forEach(function(g, k) {
         var ring = sh.offset(g / s, k === rings.length - 1 ? CR : 0);
-        if (ring) cuts.push({ i: i, d: segsD(ring, Ti), len: lenOf(ring) });
+        if (ring) cuts.push({ i: i, d: segsD(ring, Ti), len: lenOf(ring), ring: true });
       });
     });
     var cwCut = cutsClockwiseNow(sh.prefix, cutType);
@@ -14560,7 +14866,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         var kt = [0, c.a, c.b, 1].map(function(t, k, arr) { return k && t <= arr[k - 1] ? arr[k - 1] + 0.0001 : t; });
         kt[3] = 1;
         // Hidden until it starts: a path's round cap would show as a dot.
-        return '<path class="' + (c.cls || 'qc-shp-kerfcut') + '" d="' + c.d + '" pathLength="100" stroke-linecap="round" stroke-width="' + F(c.wid || bitV * s) + '"' +
+        return '<path class="' + (c.cls || 'qc-shp-kerfcut') + '" d="' + c.d + '" pathLength="100" stroke-linecap="round" stroke-width="' + F(kerfWidth(c)) + '"' +
           (live ? ' stroke-dasharray="102 102" stroke-dashoffset="102" visibility="hidden"><animate attributeName="stroke-dashoffset" values="102;102;0;0" keyTimes="' +
             kt.map(function(t) { return t.toFixed(4); }).join(';') + '" dur="' + loopT.toFixed(2) + 's" repeatCount="indefinite"/>' +
             '<animate attributeName="visibility" values="hidden;visible" keyTimes="0;' + Math.min(0.999, kt[1] + 0.0005).toFixed(4) + '" calcMode="discrete" dur="' + loopT.toFixed(2) + 's" repeatCount="indefinite"/></path>' : '/>');
@@ -14675,6 +14981,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
         '<g class="qc-fig-spin"><path d="M0 ' + F(-brad) + ' A' + F(brad) + ' ' + F(brad) + ' 0 0 1 ' + F(brad * 0.82) + ' ' + F(brad * 0.55) + ' L0 0Z M0 ' + F(brad) + ' A' + F(brad) + ' ' + F(brad) + ' 0 0 1 ' + F(-brad * 0.82) + ' ' + F(-brad * 0.55) + ' L0 0Z" fill="rgba(43,48,56,.55)"/></g>' +
         '<animateMotion dur="' + loopT.toFixed(2) + 's" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;' + cutF.toFixed(4) + ';1" path="' + ds.join(' ') + '"/></g>';
     }
+    if (live && laserOn()) bit = laserBeamSvg('qc-' + sh.prefix + '-laser', paths.join(' '), loopT, [0, cutF, 1], [0, 1, 1], cutF / totalLen, [[0, 1], [cutF, 0]]);
     // X0 Y0 about the first copy's center. Enlarged, a small Inset or corner
     // radius there is also shown magnified.
     originZoomFrames[sh.prefix] = null;
@@ -15626,7 +15933,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     else { A = [cut, 258]; B = [cut, 32]; ldim = side === 'right' ? [36, 32, 36, 258] : [404, 32, 404, 258]; }
     // The bit's center runs one radius into the waste, so its edge (and the
     // kerf's) is on the cut line and the part keeps its Target Size.
-    var BIT_R = 11, wx = feedOff[0] ? Math.sign(feedOff[0]) * BIT_R : 0, wy = feedOff[1] ? Math.sign(feedOff[1]) * BIT_R : 0;
+    var BIT_R = laserOn() ? 1.5 : 11, wx = feedOff[0] ? Math.sign(feedOff[0]) * BIT_R : 0, wy = feedOff[1] ? Math.sign(feedOff[1]) * BIT_R : 0;
     A = [A[0] + wx, A[1] + wy]; B = [B[0] + wx, B[1] + wy];
     var plusIsConventional = side === 'back' || side === 'left';
     if ((direction === 'climb') === plusIsConventional) { var t = A; A = B; B = t; }
@@ -15649,6 +15956,12 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var edges = { back: [X(0), Y(1), X(1), Y(1)], front: [X(0), Y(0), X(1), Y(0)], left: [X(0), Y(1), X(0), Y(0)], right: [X(1), Y(1), X(1), Y(0)] };
     // +X is always to the right and +Y always to the back, whichever corner.
     var zx = zero[0], zy = zero[1], xdir = 1, ydir = -1;
+    // A laser: its beam along the cut (lit only while it moves) in place of the bit.
+    var laserCut = !laserOn() ? '' : CUT_REDUCED
+      ? '<g transform="translate(' + f(B[0]) + ' ' + f(B[1]) + ')" pointer-events="none"><circle class="qc-laser-core" r="3" stroke-width="0.9"/></g>'
+      : laserBeamSvg('qc-cut-laser', 'M' + f(A[0]) + ' ' + f(A[1]) + ' L' + f(B[0]) + ' ' + f(B[1]), both ? 4 : 2.6,
+          both ? [0, 0.05, 0.45, 0.55, 0.95, 1] : [0, 0.08, 0.85, 1], both ? [0, 0, 1, 1, 0, 0] : [0, 0, 1, 1],
+          (both ? 0.4 : 0.77) / L, both ? [[0, 0], [0.05, 1], [0.45, 0], [0.55, 1], [0.95, 0]] : [[0, 0], [0.08, 1], [0.85, 0]], 5.5);
     svg.innerHTML =
       '<defs>' +
         '<linearGradient id="qc-cut-wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--qc-m-a)"/><stop offset="1" style="stop-color:var(--qc-m-b)"/></linearGradient>' +
@@ -15664,7 +15977,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       '<text x="' + f(wasteAt[0]) + '" y="' + f(wasteAt[1]) + '" class="qc-fig-cap qc-fig-on-wood">waste</text>' +
       '<text x="' + f(keepAt[0]) + '" y="' + f(keepAt[1]) + '" class="qc-fig-cap qc-fig-on-wood qc-fig-keep">' + keepLabel + '</text>' +
       // The kerf the bit leaves, drawn as it goes.
-      line(A, B, 'qc-fig-kerf', CUT_REDUCED || both ? '' : ' stroke-dasharray="' + f(L) + '" stroke-dashoffset="0"') +
+      line(A, B, 'qc-fig-kerf', (CUT_REDUCED || both ? '' : ' stroke-dasharray="' + f(L) + '" stroke-dashoffset="0"') + (laserOn() ? ' style="stroke-width: 3"' : '')) +
       line(A, B, 'qc-fig-path') +
       line(fa, fb, 'qc-fig-dim', ' marker-end="url(#qc-cut-a)"' + (both ? ' marker-start="url(#qc-cut-a)"' : '')) +
       // Zero edge and the X / Y triad on the zero corner.
@@ -15676,12 +15989,12 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       line([ldim[0], ldim[1]], [ldim[2], ldim[3]], 'qc-fig-dim qc-fig-dim--muted', ' marker-start="url(#qc-cut-am)" marker-end="url(#qc-cut-am)"') +
       cutPill(f(lmid[0]), f(lmid[1]), llabel, !along, true) +
       '<text x="220" y="300" class="qc-fig-cap">Front (Y−)</text>' +
-      // The bit, spinning, along the cut.
-      '<g class="qc-fig-bit"' + (CUT_REDUCED ? ' transform="translate(' + f(B[0]) + ' ' + f(B[1]) + ')"' : '') + '>' +
+      // The bit, spinning, along the cut (a laser's beam instead).
+      (laserOn() ? laserCut : '<g class="qc-fig-bit"' + (CUT_REDUCED ? ' transform="translate(' + f(B[0]) + ' ' + f(B[1]) + ')"' : '') + '>' +
         '<circle r="11" fill="url(#qc-cut-rod)" class="qc-fig-edge"/>' +
         '<g class="qc-fig-spin"><path d="M0 -11 A11 11 0 0 1 9 6 L0 0Z M0 11 A11 11 0 0 1 -9 -6 L0 0Z" fill="rgba(43,48,56,.55)"/></g>' +
         (CUT_REDUCED ? '' : '<animateMotion dur="' + dur + '" repeatCount="indefinite" calcMode="linear" path="M' + f(A[0]) + ' ' + f(A[1]) + ' L' + f(B[0]) + ' ' + f(B[1]) + '"' + motion + '/>') +
-      '</g>' +
+      '</g>') +
       sideEdgesSvg(side, edges) +
       '<line class="qc-feed-hit" x1="' + f(A[0]) + '" y1="' + f(A[1]) + '" x2="' + f(B[0]) + '" y2="' + f(B[1]) + '"><title>Cut direction: click to change</title></line>';
     // Kerf drawn in step with the bit (single direction only).
@@ -17413,8 +17726,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var narrowest = params.triangle ? Infinity : Math.min(params.width, Number(params.topWidth) > 0 ? Number(params.topWidth) : params.width);
     var field = tab[1] || (params.height < narrowest ? 'qc-rect-height' : 'qc-rect-width');
     return { field: field, message: state.currentTab === 'circle'
-      ? 'The hole is no bigger than the bit, so there’s nothing to cut; use Drill for a hole the bit’s size'
-      : 'Too small for the bit on an inside cut, so there’s nothing to cut' };
+      ? (laserOn() ? 'The hole is no bigger than the beam, so there’s nothing to cut' : 'The hole is no bigger than the bit, so there’s nothing to cut; use Drill for a hole the bit’s size')
+      : 'Too small for the ' + (laserOn() ? 'beam' : 'bit') + ' on an inside cut, so there’s nothing to cut' };
   }
   // The bit or the cut type can make it fit (or not): recheck a size field
   // already flagged, as typing in it would.
@@ -17423,7 +17736,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var recheck = function() {
       ids.forEach(function(id) { if ($(id).classList.contains('qc-input-error')) recheckField(id); });
     };
-    ['qc-bit', 'qc-circ-cut-type', 'qc-poly-cut-type', 'qc-rect-cut-type', 'qc-rect-kind', 'qc-poly-kind'].forEach(function(id) {
+    ['qc-bit', 'qc-laser-beam', 'qc-circ-cut-type', 'qc-poly-cut-type', 'qc-rect-cut-type', 'qc-rect-kind', 'qc-poly-kind'].forEach(function(id) {
       if (!$(id)) return;
       $(id).addEventListener('input', recheck);
       $(id).addEventListener('change', recheck);
@@ -17584,6 +17897,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       'The pattern preview shows every copy as you type, and measures what the X and Y menus set (Spacing, Extent, Overall or Gap) and a Circular pattern&rsquo;s Radius in green. Click a blank spot on any preview, this one or a shape&rsquo;s (or &#x2922; in a top view&rsquo;s corner), to enlarge it; there the mouse wheel zooms at the pointer, two fingers pinch, and zoomed in a drag moves it, or use &minus;, + and Fit; click a blank spot again, &times; or press Esc to go back. Clicks on corners, ends, holes and sides still pick them, there or enlarged; dragging an enlarged preview shows the angle as it changes. Drag it to turn the <strong>Angle</strong> (Circular: <strong>Start Angle</strong>) in half degrees; it snaps square within 5&deg; and sticks at miter angles such as 15, 18, 22.5, 30, 36 and 45&deg;.' ] },
     tool: { title: 'Tool, spindle, and saving', notes: [
       '<strong>Feed Rate</strong> is for moves in X and Y; <strong>Plunge Rate</strong> for moves down in Z. Pick the <strong>Material</strong> for starting feeds (Spindle RPM, Feed Rate and Plunge Rate) for the Bit Diameter and the bit&rsquo;s <strong>Flutes</strong>. It also fills in Depth of Cut and, for shapes that clear pockets, Stepover, and fills them in again for a new Bit Diameter until you change them yourself. A new install starts with MDF / Plywood&rsquo;s. They stay within the machine&rsquo;s max feed and spindle range, and the feed starts at most 4000&nbsp;mm/min: a bigger bit whose chip needs more turns slower instead (down to 12000 RPM or the spindle&rsquo;s minimum, below which a hobby spindle&rsquo;s torque falls off), so the chip stays full and doesn&rsquo;t rub and burn; a surfacing bit that still needs more there gets it, up to the machine&rsquo;s max feed. The <strong>Material</strong> label is a menu of how hard they push: <strong>Average</strong>; <strong>Conservative</strong> for a light machine, a long bit or a first try (Feed Rate and Plunge Rate &times;0.75, even when the machine&rsquo;s max holds them, and Depth of Cut and Stepover &times;0.75; on plastics and aluminum the feed stays, since a thinner chip melts or rubs); <strong>Aggressive</strong> for a rigid one (Feed Rate and Plunge Rate &times;1.25, up to the material&rsquo;s chip limit and the machine&rsquo;s max, and Depth of Cut and Stepover &times;1.2: about 1.5 to 1.8 times the load). The style doesn&rsquo;t change the RPM; Plunge Rate stays within the Z axis&rsquo;s max rate, and the style is kept for every tab. A start: listen, look at the chips, and adjust. <a href="#" class="qc-help-topic" data-help-topic="feeds">Feeds &amp; Speeds</a> lists them for every bit in your tool table. <strong>Delay</strong> waits after starting the spindle so it reaches speed. <strong>Mist</strong> and <strong>Flood</strong> turn on coolant (M7 / M8).',
+      '<strong>Laser</strong> (the switch at the top of Spindle &amp; Coolant, or a tool whose type is Laser or whose name says laser) cuts with a laser the way LightBurn does: the program <em>never moves Z</em>, so the beam cuts from wherever Z is when you press Run. Focus it first. <strong>Laser Power (S)</strong> is the S of M3 (grblHAL&rsquo;s laser mode, <kbd>$32=1</kbd>, keeps the beam off on rapids), <strong>Feed Rate</strong> is every cut&rsquo;s speed, <strong>Passes</strong> cuts the whole shape again at the same Z, and <strong>Beam Width</strong> is used like a bit diameter, so the cut edge lands on the line. <strong>Lift to Safe Z at End</strong> goes up once after the laser is off; left off, the machine stays where the job ended. Keyhole, Drill, Planer, Jointer and Chamfer need a bit, so they&rsquo;re dimmed with a laser, and tapping one says why. Holding Tabs, Corner Relief and the Depth card are hidden.',
       'Each tab remembers its own tool settings, and the values you last generated with. Scrolled down, one line at the top sums them up; tap it to go back up to them.',
       'A field that can&rsquo;t be used gets a red border, and a red bubble over the field you&rsquo;re in (or just left) says why. The note beside <strong>Generate</strong> shows the first problem, with &ldquo;(+N more)&rdquo; when there are others; tap it to go to that field.',
       'Click the <strong>Bit Diameter</strong> label to fill in the loaded tool&rsquo;s diameter from ncSender&rsquo;s tool table (the tool your Tool Numbering setting names, by slot or Tool ID). With a tool changer, the label is a menu of the tool table instead: pick the tool to cut with, and the program starts with a tool change to it (<kbd>M6 T</kbd>). Typing another diameter, or <strong>No tool change</strong>, leaves it out.',
@@ -18233,6 +18547,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (toolSpins(params)) return '';
       return /^pen$/i.test(String(params.toolType).trim()) ? 'pen' : 'drag knife';
     }
+    // A laser (the Tool card's Laser switch, or a tool whose type or name says
+    // laser) reaches the program as straightIn 'laser'. Its power is the S of
+    // M3, it has no spindle to wait for and no bit: no holding tabs (a Z lift
+    // over a tab only defocuses the beam) and no corner relief.
+    function isLaser(params) {
+      return String((params && params.straightIn) || '') === 'laser';
+    }
 
     function programHeader(params, opts) {
       var unitsCode = isImperial ? 'G20' : 'G21';
@@ -18249,7 +18570,12 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (straightIn) lines.push(comment('Entry: straight down, no ramps, for a ' + entry));
       lines.push(comment('Z0: ' + (opts.z0 || 'the top of the stock')));
       lines.push('(Bit Diameter: ' + params.bitDiameter + unitsLabel + (params.toolNumber > 0 ? ', T' + params.toolNumber : '') + ')');
-      lines.push('(Feed Rate: ' + params.feedRate + unitsLabel + '/min, Spindle: ' + (toolSpins(params) ? params.spindleRpm + 'RPM' : 'off, the tool does not spin') + ')');
+      if (isLaser(params)) {
+        lines.push('(Feed Rate: ' + params.feedRate + unitsLabel + '/min, Laser power: S' + params.spindleRpm + ')');
+        lines.push(comment('Laser: needs grblHAL laser mode ($32=1), so rapids keep the beam off'));
+      } else {
+        lines.push('(Feed Rate: ' + params.feedRate + unitsLabel + '/min, Spindle: ' + (toolSpins(params) ? params.spindleRpm + 'RPM' : 'off, the tool does not spin') + ')');
+      }
       lines.push('');
       lines.push(unitsCode + ' ; ' + (isImperial ? 'Imperial' : 'Metric') + ' units');
       lines.push('G17 ; XY plane selection');
@@ -18284,7 +18610,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       else if (csz) lines.push(csz + ' ; Return to safe Z');
       else lines.push(topZLine(params, 'Return to'));
       if (params.mistM7 || params.floodM8) lines.push('M9 ; Coolant off');
-      if (params.spindleRpm > 0 && toolSpins(params)) lines.push('M5 ; Stop spindle');
+      if (params.spindleRpm > 0 && toolSpins(params)) lines.push(isLaser(params) ? 'M5 ; Laser off' : 'M5 ; Stop spindle');
       lines.push('M30 ; Program end');
       return lines;
     }
@@ -18294,8 +18620,8 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (params.mistM7) lines.push('M7 ; Mist coolant on');
       if (params.floodM8) lines.push('M8 ; Flood coolant on');
       if (params.spindleRpm > 0 && toolSpins(params)) {
-        lines.push('M3 S' + params.spindleRpm + ' ; Start spindle');
-        if (params.spindleDelay > 0) {
+        lines.push('M3 S' + params.spindleRpm + (isLaser(params) ? ' ; Laser on at this power' : ' ; Start spindle'));
+        if (params.spindleDelay > 0 && !isLaser(params)) {
           lines.push('G4 P' + params.spindleDelay + ' ; Wait ' + params.spindleDelay + ' seconds');
         }
       }
@@ -18711,7 +19037,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
 
     function tabSettings(params) {
       var t = params.tabs;
-      if (!t || (params.cutType || 'inner') === 'clearing' || innerLeavesNoSlug(params)) return null;
+      if (!t || isLaser(params) || (params.cutType || 'inner') === 'clearing' || innerLeavesNoSlug(params)) return null;
       var count = Math.floor(t.count || 0);
       if (!(count >= 1) || !(t.width > 0) || !(t.height > 0) || !(t.height < params.depth)) return null;
       return { count: count, width: t.width, height: t.height };
@@ -18990,7 +19316,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     // Corners are the lap's left turns (laps run CCW).
     function cornerRelief(params) {
       var cut = params.cutType || 'inner', style = params.cornerRelief;
-      return (style === 'dogbone' || style === 'tbone') && (cut === 'inner' || cut === 'clearing') &&
+      return (style === 'dogbone' || style === 'tbone') && !isLaser(params) && (cut === 'inner' || cut === 'clearing') &&
         Math.max(0, params.cornerRadius || 0) < (params.bitDiameter || 0) / 2 ? style : null;
     }
     // The way a Rectangle's T-bones run when params.tboneAlong says:
@@ -22658,7 +22984,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       if (isArc && cl && params.arcMode === 'chord') {
         extras.push('Arc: radius ' + parseFloat(cl.r.toFixed(4)) + unitsLabel + ', from ' + deg(cl.a0) + '° to ' + deg(cl.a1) + '°');
       }
-      extras.push('Width: ' + (cutType === 'center' ? width + unitsLabel + ' (the bit)' : params.width + unitsLabel) +
+      extras.push('Width: ' + (cutType === 'center' ? width + unitsLabel + (isLaser(params) ? ' (the beam)' : ' (the bit)') : params.width + unitsLabel) +
                   ', Cut: ' + ({ center: 'centre line', inner: 'inner (perimeter)', clearing: 'inner (clearing)', outer: 'outer (part)' }[cutType] || cutType));
       extras.push('Depth: ' + params.depth + unitsLabel + ', Step: ' + params.depthOfCut + unitsLabel);
       var problem = isGrid ? slotProblem(lineParams(positions[0]), clFor(positions[0]), half) : slotProblem(params, cl, half);
@@ -23059,6 +23385,64 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       };
     }
 
+    // A laser works the way LightBurn does: the program never moves Z. The beam
+    // is focused wherever Z is when Run is pressed. So every Z move goes (the
+    // Safe Z moves at the start and end, hops, plunges and the pass depths), and
+    // each pass is the whole shape cut again at that Z: params.passes of them
+    // (1 if not given). params.laserLift lifts to Safe Z once, after the last
+    // pass; otherwise Z stays where it is. A tab that doesn't suit a laser
+    // (Drill, Keyhole, Planer, Jointer) writes a note instead of a program.
+    var LASER_CANT = { generateDrillProgram: 'Drill', generateKeyholeProgram: 'Keyhole',
+      generatePlanerProgram: 'Planer', generateJointerProgram: 'Jointer' };
+    function laserFlat(gen, name) {
+      return function(params) {
+        if (!isLaser(params)) return gen.apply(null, arguments);
+        if (LASER_CANT[name]) {
+          return comment('QuickCut: ' + LASER_CANT[name] + ' can\'t be cut with a laser') + '\n' +
+            comment('Turn Laser off to use it') + '\nM30 ; Program end\n';
+        }
+        var passes = Math.max(1, Math.min(99, Math.floor(Number(params.passes) || 1)));
+        // No plunge for a laser: what would be one runs at the Feed Rate.
+        var p = Object.assign({}, params, { depth: passes, depthOfCut: 1, plungeFeedRate: params.feedRate });
+        var out = gen.apply(null, [p].concat([].slice.call(arguments, 1)));
+        if (typeof out !== 'string') return out;
+        var lines = [];
+        out.split('\n').forEach(function(line) {
+          if (/^\s*\$SAFEZ\b/.test(line)) return;
+          var cut = line.search(/[;(]/), code = cut < 0 ? line : line.slice(0, cut), rest = cut < 0 ? '' : line.slice(cut);
+          if (/^\s*[(;]/.test(line)) {
+            if (/^\(Entry: straight down/.test(line)) {
+              line = comment('Laser: Z is never moved, so focus it before Run; ' + passes + ' pass' + (passes === 1 ? '' : 'es'));
+            } else if (/^\(Z0: /.test(line)) {
+              line = comment('Z0: wherever the laser is focused when the program runs');
+            } else if (/^\(Depth: .*, Step: [^)]*\)$/.test(line)) {
+              line = comment('Passes: ' + passes);
+            } else if (/^\(Bit Diameter: /.test(line)) {
+              line = line.replace('(Bit Diameter: ', '(Beam Width: ');
+            }
+            lines.push(line);
+            return;
+          }
+          if (/\bG53\b/i.test(code) && /Z-?\d*\.?\d+/i.test(code)) return;
+          if (/Z-?\d*\.?\d+/i.test(code)) {
+            // A move that is only Z goes; a Z word on an X/Y move is dropped from it.
+            if (!/[XYIJ]-?\d*\.?\d+/i.test(code)) return;
+            code = code.replace(/\s*Z-?\d*\.?\d+/gi, '');
+          }
+          // The removed moves leave no run of blank lines.
+          if (!(code + rest).trim() && lines.length && !lines[lines.length - 1].trim()) return;
+          lines.push(code + rest);
+        });
+        if (params.laserLift) {
+          var end = -1;
+          for (var i = lines.length - 1; i >= 0; i--) if (/^\s*M0*30\b/.test(lines[i])) { end = i; break; }
+          var lift = machineSafeZLine(params) + ' ; Lift to safe Z';
+          if (end < 0) lines.push(lift); else lines.splice(end, 0, lift);
+        }
+        return lines.join('\n');
+      };
+    }
+
     function penLimited(gen) {
       return function(params) {
         var max = penMaxPlunge(params);
@@ -23267,7 +23651,7 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
       segmentsBbox: segmentsBbox,
       slotProblem: slotProblem
     };
-    Object.keys(api).forEach(function(k) { if (/^generate\w*Program$/.test(k)) api[k] = hopLimited(penLimited(api[k])); });
+    Object.keys(api).forEach(function(k) { if (/^generate\w*Program$/.test(k)) api[k] = hopLimited(penLimited(laserFlat(api[k], k))); });
     // Last, around everything else: the program as it's sent is ASCII.
     Object.keys(api).forEach(function(k) { if (/^generate\w*Program$/.test(k)) api[k] = asciiOnly(api[k]); });
     return api;

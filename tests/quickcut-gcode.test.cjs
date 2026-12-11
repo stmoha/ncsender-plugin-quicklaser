@@ -4434,7 +4434,7 @@ test('config.html carries the same hopLimited as lib/quickcut-gcode.cjs', () => 
   assert.ok(html.indexOf('function hopLimited(') >= 0);
   assert.equal(body(html, 'hopLimited'), body(lib, 'hopLimited'));
   assert.match(html, /var hopMinClear = isImperial \? 0\.02 : 0\.5;/);
-  assert.match(html, /api\[k\] = hopLimited\(penLimited\(api\[k\]\)\)/);
+  assert.match(html, /api\[k\] = hopLimited\(penLimited\(laserFlat\(api\[k\], k\)\)\)/);
 });
 
 test('hops are lowered only for the loaded tool: another tool\'s length isn\'t known', () => {
