@@ -7171,6 +7171,13 @@ if (typeof window !== 'undefined') window.NcUnitInput = NcUnitInput;
     var dirText = dir === 'climb' ? 'Climb leaves a cleaner edge on a rigid machine.'
       : dir === 'both' ? 'Both Ways turns round each pass, so there is no trip back.'
       : 'Conventional is gentler on a lighter machine.';
+    if (laserOn()) {
+      hint.innerHTML = 'Zero X and Y on the <strong>' + corner + ' corner</strong> and focus the laser on the stock. ' +
+        'The beam cuts along <strong>' + along + '</strong>, <strong>' + (target > 0 ? target : '?') + ' ' + u +
+        '</strong> in from the ' + side + ' edge, so the piece you keep is ' + (target > 0 ? target : '?') + ' ' + u + ' ' + size + '.' +
+        (dir === 'both' ? ' Both Ways turns round each pass, so there is no trip back.' : '');
+      return;
+    }
     hint.innerHTML = 'Zero X and Y on the <strong>' + corner + ' corner</strong> and Z on top of the stock. ' +
       'The bit cuts along <strong>' + along + '</strong>, <strong>' + (target > 0 ? target : '?') + ' ' + u +
       '</strong> in from the ' + side + ' edge, so the piece you keep is ' + (target > 0 ? target : '?') + ' ' + u + ' ' + size + '. ' + dirText;
