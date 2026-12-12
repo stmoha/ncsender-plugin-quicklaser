@@ -57,6 +57,14 @@ test('the laser-only layer goes in once, and what it replaces still exists', () 
   }
 });
 
+test('what the laser-only styles hide is still there to hide', () => {
+  const source = read('config.html'), css = read('quicklaser/laser-only.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(html.includes(read('quicklaser/laser-only.css')));
+  for (const [, name] of css.matchAll(/\.(qc-[\w-]+)/g)) {
+    assert.match(source, new RegExp('class(Name)?="[^"]*\\b' + name + '\\b|classList\\.\\w+\\(\'' + name + '\''), name);
+  }
+});
+
 test('the built dialog script parses', () => {
   const scripts = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0);
