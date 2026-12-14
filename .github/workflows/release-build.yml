@@ -8,6 +8,9 @@ on:
 jobs:
   release:
     name: Create Plugin Release
+    # QuickCut's own releases. QuickLaser's are tagged v* too (ncSender's plugin
+    # registry needs that) and are built by hand: see .github/README.md.
+    if: github.repository == 'siganberg/ncsender-plugin-quickcut'
     runs-on: ubuntu-22.04
     permissions:
       contents: write

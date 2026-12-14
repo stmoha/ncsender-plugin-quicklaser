@@ -4,10 +4,10 @@
   // Laser card, settings, Load and Generate). The paths and the program come
   // from text-core.cjs; this is the editor, the preview and the wiring.
   //
-  // QL_VERSION is set by the build.
+  // QL_VERSION and QL_ID are set by the build.
   var qlText = (function() {
     var core = qlCore;
-    var FILES = BASE_URL + '/api/plugins/com.ncsender.quicklaser/icon?v=' + encodeURIComponent(QL_VERSION) + '&file=';
+    var FILES = BASE_URL + '/api/plugins/' + QL_ID + '/icon?v=' + encodeURIComponent(QL_VERSION) + '&file=';
     var USER_FONTS_DB = 'ncsender.quicklaser.fonts';
     // Kept on the page, so reopening the dialog doesn't read everything again.
     var shared = window.__qlText || (window.__qlText = { fonts: {}, user: {}, libs: null });

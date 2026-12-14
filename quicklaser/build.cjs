@@ -9,7 +9,7 @@
 //
 //   node quicklaser/build.cjs
 //
-// writes quicklaser/dist/com.ncsender.quicklaser/ and a zip of it.
+// writes quicklaser/dist/com.stmoha.quicklaser/ and a zip of it.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -66,7 +66,7 @@ function dialog() {
       read('quicklaser/fill/fill-card.css') + '</style>', 'dialog <script>');
   html = insertBefore(html, '\n  init();\n})();\n',
     '\n' + read('quicklaser/laser-only.js') +
-    '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ';\n' +
+    '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ', QL_ID = ' + JSON.stringify(info.id) + ';\n' +
     read('quicklaser/text/text-core.cjs') + read('quicklaser/fill/fill-card.js') + read('quicklaser/text/text-tab.js') +
     read('quicklaser/grid/grid-core.cjs') + read('quicklaser/grid/grid-tab.js') +
     read('quicklaser/fill/shape-fill.cjs') + read('quicklaser/fill/shapes.js') +
@@ -79,12 +79,14 @@ function manifest() {
   const base = JSON.parse(read('manifest.json'));
   return Object.assign({}, base, {
     id: info.id,
-    name: info.name,
+    // The Plugin Manager's card: it turns "(Beta)" into a tag.
+    name: info.listedName,
     version: info.version,
     author: info.author,
     description: info.description + ' Built on QuickCut ' + base.version + '.',
     repository: info.repository,
-    toolMenu: base.toolMenu.map((t) => Object.assign({}, t, { label: info.name }))
+    icon: info.icon,
+    toolMenu: base.toolMenu.map((t) => Object.assign({}, t, { label: info.name, icon: info.icon }))
   });
 }
 
@@ -94,8 +96,9 @@ function files() {
     'manifest.json': JSON.stringify(manifest(), null, 2) + '\n',
     'config.html': dialog(),
     'README.md': read('.github/README.md'),
-    // QuickLaser's own icon, so the two are told apart in ncSender.
-    'logo.png': fs.readFileSync(path.join(__dirname, 'logo.png')),
+    // QuickLaser's own icon, so the two are told apart in ncSender. It sits at
+    // the same path as in the repository, where the plugin registry reads it.
+    [info.icon]: fs.readFileSync(path.join(ROOT, info.icon)),
     'LICENSE': read('LICENSE'),
     'LICENSE-GPL-3.0': read('LICENSE-GPL-3.0')
   };

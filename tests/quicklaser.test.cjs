@@ -21,14 +21,17 @@ const { makeQuickCutGenerator } = require(path.join(folder, 'lib/quickcut-gcode.
 
 test('the built plugin has its own name, id and storage', () => {
   const manifest = JSON.parse(built('manifest.json'));
-  assert.equal(manifest.id, 'com.ncsender.quicklaser');
-  assert.equal(manifest.name, 'QuickLaser');
+  assert.equal(manifest.id, 'com.stmoha.quicklaser');
+  assert.equal(manifest.name, 'QuickLaser (Beta)');
   assert.equal(manifest.version, info.version);
-  assert.deepEqual(manifest.toolMenu.map((t) => t.label), ['QuickLaser']);
+  assert.deepEqual(manifest.toolMenu.map((t) => [t.label, t.icon]), [['QuickLaser', manifest.icon]]);
   assert.match(manifest.description, /Built on QuickCut \d+\.\d+\.\d+\./);
   // Nothing left that would read or write QuickCut's settings.
   assert.doesNotMatch(html, /com\.ncsender\.quickcut|ncsender\.quickcut\./);
-  assert.match(html, /\/api\/plugins\/com\.ncsender\.quicklaser\/settings/);
+  assert.match(html, /\/api\/plugins\/com\.stmoha\.quicklaser\/settings/);
+  // Nor anything that asks under the id it had up to 0.5.4.
+  assert.doesNotMatch(html + built('lib/quickcut-gcode.cjs'), /com\.ncsender\.quicklaser/);
+  assert.ok(html.includes('QL_ID = "com.stmoha.quicklaser"'));
   // Its programs are saved, and loaded again, under its own name.
   const block = '(QuickLaser settings - used by Load)';
   assert.ok(html.includes(block) && built('lib/quickcut-gcode.cjs').includes(block));
@@ -37,7 +40,7 @@ test('the built plugin has its own name, id and storage', () => {
 });
 
 test('the built plugin wears its own icon, not QuickCut\'s', () => {
-  const icon = fs.readFileSync(path.join(folder, 'logo.png'));
+  const icon = fs.readFileSync(path.join(folder, JSON.parse(built('manifest.json')).icon));
   assert.ok(icon.equals(fs.readFileSync(path.join(ROOT, 'quicklaser/logo.png'))));
   assert.ok(!icon.equals(fs.readFileSync(path.join(ROOT, 'logo.png'))));
 });
@@ -50,9 +53,33 @@ test('the zip holds the plugin under its id', () => {
   const d = zip.readUInt16LE(12);
   const dated = new Date(1980 + (d >> 9), ((d >> 5) & 15) - 1, d & 31);
   assert.ok(Math.abs(Date.now() - dated) < 2 * 86400e3, 'zip entries are dated ' + dated.toDateString());
-  for (const f of ['manifest.json', 'config.html', 'logo.png', 'README.md', 'LICENSE-GPL-3.0', 'lib/quickcut-gcode.cjs']) {
-    assert.ok(zip.includes(Buffer.from('com.ncsender.quicklaser/' + f)), f);
+  for (const f of ['manifest.json', 'config.html', 'quicklaser/logo.png', 'README.md', 'LICENSE-GPL-3.0', 'lib/quickcut-gcode.cjs']) {
+    assert.ok(zip.includes(Buffer.from('com.stmoha.quicklaser/' + f)), f);
   }
+});
+
+// ncSender's plugin registry turns a release down for any of these
+// (siganberg/ncSender.plugins-registry, bot/review.py).
+test('the plugin registry can list it', () => {
+  const m = JSON.parse(built('manifest.json'));
+  for (const field of ['id', 'name', 'version', 'description', 'icon', 'repository', 'minAppVersion', 'platforms']) {
+    assert.ok(m[field], field);
+  }
+  assert.match(m.id, /^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/);
+  assert.ok(!m.id.startsWith('com.ncsender.'), 'kept for ncSender\'s own plugins');
+  assert.match(m.repository, /^https:\/\/github\.com\/stmoha\//);
+  // Releases are tagged v<version>.
+  assert.match(m.version, /^\d+\.\d+\.\d+$/);
+  // The card's picture is read from the repository at the release's tag.
+  assert.ok(fs.existsSync(path.join(ROOT, m.icon)), m.icon);
+});
+
+test('a v* tag here does not set off QuickCut\'s release', () => {
+  const dir = path.join(ROOT, '.github/workflows');
+  const tagged = fs.readdirSync(dir).filter((f) => /^ +(tags:|release:\n +types:)/m.test(read('.github/workflows/' + f).split('\njobs:')[0]));
+  assert.deepEqual(tagged, ['release-build.yml'], 'a workflow that releases set off: limit it to QuickCut\'s repository');
+  const jobs = read('.github/workflows/release-build.yml').split('\njobs:\n')[1].split(/^(?=  [\w-]+:$)/m).filter(Boolean);
+  for (const job of jobs) assert.match(job, /^    if: github\.repository == 'siganberg\/ncsender-plugin-quickcut'$/m);
 });
 
 test('the laser-only layer goes in once, and what it replaces still exists', () => {

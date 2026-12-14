@@ -1,8 +1,10 @@
 {
-  "id": "com.ncsender.quicklaser",
+  "id": "com.stmoha.quicklaser",
   "name": "QuickLaser",
-  "version": "0.5.4",
+  "listedName": "QuickLaser (Beta)",
+  "version": "0.5.5",
   "author": "stmoha (based on QuickCut by ncSender)",
   "description": "QuickCut's laser version: cut, score and fill shapes, patterns and parting cuts with a laser, engrave formatted text, and burn a speed and power test grid. LightBurn-style, so Z never moves; power, feed, passes and beam width are set in the dialog.",
+  "icon": "quicklaser/logo.png",
   "repository": "https://github.com/stmoha/ncsender-plugin-quicklaser"
 }

@@ -35,7 +35,7 @@ function setUpRemote() {
     git('remote', 'add', 'upstream', UPSTREAM);
     git('remote', 'set-url', '--push', 'upstream', 'DISABLED');
   }
-  // QuickCut's v* tags would set off its release workflow if they were pushed.
+  // QuickCut's v* tags stay out: QuickLaser's own releases are tagged v* too.
   git('config', 'remote.upstream.tagOpt', '--no-tags');
 }
 

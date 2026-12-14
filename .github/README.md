@@ -2,7 +2,7 @@
 
 The laser version of [QuickCut](https://github.com/siganberg/ncsender-plugin-quickcut), ncSender's G-code generator for common shapes. Cut, score or fill shapes, patterns and parting cuts with a laser.
 
-**Beta.** The dialog and the G-code are covered by automated tests, but it has **not yet been run on a real laser**. Look over the program and do a dry run with the laser off before you cut.
+**Beta.** The dialog and the G-code are covered by automated tests, and it has been working well on a real laser in its author's tests, though not yet on many machines. Look over the program and do a dry run with the laser off before you cut.
 
 ## What it does
 
@@ -21,8 +21,6 @@ It works like LightBurn: the program **never moves Z**, so wherever Z is when yo
 - **Lift to Safe Z at End** adds one move once the laser is off, the only Z in the program.
 - The previews show the beam as a red dot with a short trail, and the cut at the beam's true width.
 - The dialog shows as soon as it is set up. Tap the version number under the title to see how long that took, step by step.
-
-There is no image engraving: for artwork (SVG, DXF, PDF) use ncSender's ncLaser.
 
 The beam comes on with `M3` at the start and off with `M5` at the end. grblHAL needs laser mode (`$32=1`) so that rapid moves keep the beam off.
 
@@ -65,13 +63,15 @@ A square for every pairing of speed and power, on a scrap of your material. Powe
 
 ## Install
 
-Unzip a release into ncSender's plugins folder, so that the folder is named `com.ncsender.quicklaser`, then open QuickLaser from ncSender's tool menu.
+Unzip a release into ncSender's plugins folder, so that the folder is named `com.stmoha.quicklaser`, then open QuickLaser from ncSender's tool menu.
 
 - Windows: `%APPDATA%\ncSender\plugins\`
 - macOS: `~/Library/Application Support/ncSender/plugins/`
 - Linux: `~/.config/ncSender/plugins/`
 
 QuickLaser sits alongside QuickCut. It has its own settings and saves its programs to File Manager › QuickLaser.
+
+Versions up to 0.5.4 had the id `com.ncsender.quicklaser`. If you have one of those, remove it in ncSender after installing this one. Settings start from their defaults; saved programs and fonts you added stay.
 
 ## Staying in step with QuickCut
 
@@ -100,7 +100,13 @@ The script never pushes. The tests fail when QuickCut adds a tab, shape or gener
 | `quicklaser/build.cjs` | Puts it all together in `quicklaser/dist/`, as a folder and a zip. |
 | `tests/` | QuickCut's tests, plus `laser.test.cjs`, `quicklaser.test.cjs`, `quicklaser-text.test.cjs`, `quicklaser-grid.test.cjs` and `quicklaser-fill.test.cjs`. |
 
-To release: raise `version` in `quicklaser/plugin.json`, run `node quicklaser/build.cjs`, and attach the zip to a GitHub release tagged `quicklaser-v<version>`. Do **not** use tags starting with `v`: those run QuickCut's own release workflow.
+To release: raise `version` in `quicklaser/plugin.json`, run `node quicklaser/build.cjs`, and attach the zip to a GitHub release tagged `v<version>`. [ncSender's plugin registry](https://github.com/siganberg/ncSender.plugins-registry/blob/main/CONTRIBUTING.md) reads it, so:
+
+- The tag is the version with a `v`, nothing more, or the release is turned down.
+- Make it a normal release. ncSender doesn't install a pre-release from the Plugin Manager.
+- Never replace the zip of a published release: make a new version.
+
+QuickCut's release workflow is limited to QuickCut's repository, so these tags don't set it off here.
 
 The root `README.md`, `manifest.json` and `latest_release.md` are QuickCut's, left as they are so that they merge cleanly. They describe QuickCut, not this plugin.
 
