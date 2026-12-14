@@ -1,0 +1,80 @@
+  /* QuickLaser: the Text tab, and what the Test Grid tab shares with it.
+     ncSender styles every button in a plugin's dialog (accent colour, 16px
+     24px of padding), so each button here says what it looks like, and more
+     specifically than ncSender does. */
+  .qlt-panel { --qlt-line: color-mix(in srgb, var(--color-text-primary) 16%, transparent); }
+  /* The panel is QuickCut's two columns; these cards are one column of it. */
+  .qlt-stack { display: flex; flex-direction: column; gap: 12px; align-self: start; min-width: 0; }
+  .qlt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .qlt-group { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--qlt-line); border-radius: 9px; background: var(--color-surface); }
+  .qc-content .qlt-panel button.qlt-tool {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 38px; height: 36px; margin: 0; padding: 0 12px; line-height: 1;
+    border: 0; border-radius: 7px; background: transparent; color: var(--color-text-primary);
+    font: inherit; font-weight: 500; cursor: pointer;
+  }
+  .qc-content .qlt-panel button.qlt-tool:hover { background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); }
+  .qc-content .qlt-panel button.qlt-tool[aria-pressed="true"] { background: var(--color-accent, #4a9df0); color: #fff; }
+  .qc-content .qlt-panel button.qlt-tool:disabled { opacity: 0.35; cursor: default; background: transparent; }
+  .qc-content .qlt-panel button.qlt-tool.qlt-wide { height: 40px; border: 1px solid var(--qlt-line); background: var(--color-surface); white-space: nowrap; }
+  .qlt-tool svg { width: 18px; height: 18px; display: block; fill: none; }
+
+  /* The font menu: each font's name, drawn in that font. The box is an
+     input so that ncSender never takes its arrow keys for jogging. */
+  .qlt-fontbox { position: relative; flex: 1 1 220px; min-width: 0; }
+  .qlt-fontbox input.qlt-font { width: 100%; box-sizing: border-box; color: transparent; caret-color: transparent; cursor: pointer; text-align: left; }
+  .qlt-fontbox input.qlt-font::selection { background: transparent; }
+  .qlt-fontbox::after { content: ""; position: absolute; right: 14px; top: 15px; width: 6px; height: 6px; border: solid var(--color-text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+  .qlt-font-shown { position: absolute; left: 12px; right: 34px; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--color-text-primary); }
+  .qlt-font-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 360px; overflow-y: auto; padding: 4px 0; background: var(--color-surface); border: 1px solid var(--qlt-line); border-radius: 10px; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5); }
+  .qlt-font-menu[hidden] { display: none; }
+  .qlt-font-group { padding: 8px 12px 2px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary); }
+  .qlt-font-item { display: flex; align-items: center; min-height: 36px; padding: 2px 12px; cursor: pointer; color: var(--color-text-primary); }
+  .qlt-font-item:hover, .qlt-font-item.qlt-on { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+  .qlt-font-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--color-accent); }
+  .qlt-sample { display: block; height: 26px; flex: 0 0 auto; }
+  .qlt-sample .f { fill: currentColor; stroke: none; }
+  .qlt-sample .s { fill: none; stroke: currentColor; stroke-width: 1.3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+  .qc-content .qlt-size-field { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: 0 1 260px; }
+  .qlt-size-field label { white-space: nowrap; }
+  .qlt-size-field > :not(label) { flex: 1 1 auto; min-width: 0; }
+
+  .qlt-editor.ql-container { height: auto; }
+  .qlt-editor { min-height: 86px; border: 1px solid var(--qlt-line) !important; border-radius: 8px; background: var(--color-surface); color: var(--color-text-primary); }
+  .qlt-editor .ql-editor { min-height: 84px; max-height: 220px; overflow-y: auto; font-family: "qlt-roboto", sans-serif; font-size: 24px; line-height: 1.35; font-synthesis: style; }
+  .qc-content .qlt-editor .ql-editor p { margin: 0; line-height: 1.35; }
+  /* ncSender turns text selection off page-wide; keep it on in here. */
+  .qlt-editor .ql-editor, .qlt-editor .ql-editor * { -webkit-user-select: text; user-select: text; }
+  .qlt-editor .ql-editor.ql-blank::before { color: var(--color-text-secondary); font-style: normal; }
+  .qlt-editor .ql-editor [data-look="outline"] { -webkit-text-stroke: 1px currentColor; -webkit-text-fill-color: transparent; }
+  .qc-content .qlt-panel p.qc-mode-hint { margin: 0; }
+
+  .qlt-stage { display: flex; gap: 16px; align-items: stretch; }
+  .qlt-origin-label { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); text-align: center; margin-bottom: 6px; }
+  .qlt-place { display: flex; flex-direction: column; gap: 8px; width: 150px; flex: 0 0 auto; }
+  .qlt-origin { display: grid; grid-template-columns: repeat(3, 28px); gap: 6px; justify-content: center; }
+  .qc-content .qlt-panel .qlt-origin button {
+    width: 28px; height: 28px; min-width: 0; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 2px solid color-mix(in srgb, var(--color-text-primary) 35%, transparent); background: var(--color-surface);
+  }
+  .qc-content .qlt-panel .qlt-origin button[aria-pressed="true"] { background: var(--color-accent, #4a9df0); border-color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  svg.qlt-preview { flex: 1 1 auto; min-width: 0; height: 268px; align-self: flex-start; width: 100%; border-radius: 8px; background: #d9c39a; }
+  .qlt-preview path, .qlt-preview rect, .qlt-preview circle { fill: none; }
+  .qlt-preview .qlt-filled { fill: #7a2418; }
+  .qlt-preview .qlt-lines { stroke: #c2261a; stroke-linecap: round; stroke-linejoin: round; }
+  .qlt-preview .qlt-extent { stroke: rgba(60, 40, 20, 0.35); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-cross { stroke: rgba(35, 25, 15, 0.45); stroke-width: 1; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-x { stroke: #e0352b; stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-y { stroke: #1f9d45; stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-zero { fill: #fff; stroke: #222; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-zero-label { fill: #1d140b; font-weight: 700; font-family: system-ui, sans-serif; paint-order: stroke; stroke: rgba(255, 255, 255, 0.75); stroke-width: 0.25em; stroke-linejoin: round; }
+  .qlt-preview .qlt-grid { stroke: rgba(60, 40, 20, 0.16); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-ruler { fill: rgba(255, 255, 255, 0.72); }
+  .qlt-preview .qlt-tick { stroke: rgba(40, 28, 15, 0.65); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-num { fill: #2a1d0f; font-family: system-ui, sans-serif; }
+  .qlt-preview .qlt-unit { font-weight: 700; }
+  .qlt-preview .qlt-dim { stroke: #2a1d0f; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .qlt-preview .qlt-dim-text { fill: #1d140b; font-weight: 700; font-family: system-ui, sans-serif; paint-order: stroke; stroke: rgba(255, 255, 255, 0.75); stroke-width: 0.25em; stroke-linejoin: round; }
+  .qc-content .qlt-panel p.qlt-bad { color: var(--color-danger, #e74c3c); font-weight: 600; }
+  @media (max-width: 640px) { .qlt-stage { flex-direction: column; } .qlt-place { width: auto; } }

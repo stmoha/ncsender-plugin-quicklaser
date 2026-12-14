@@ -3,7 +3,9 @@
 //
 // The sources keep QuickCut's names, so merging QuickCut's updates stays
 // clean. QuickLaser's identity (quicklaser/plugin.json) and its laser-only
-// layer (laser-only.js / .css) are put on here, in the built copy.
+// layer (laser-only.js / .css) are put on here, in the built copy, as are its
+// Text tab (text/), its Test Grid tab (grid/) and its Fill (fill/), with their
+// libraries (vendor/) and fonts (fonts/).
 //
 //   node quicklaser/build.cjs
 //
@@ -37,13 +39,40 @@ function insertBefore(text, anchor, block, what) {
   return text.slice(0, at) + block + text.slice(at);
 }
 
+// Words of QuickCut's that a layer added at the end can't reach. Each must
+// still be there: [what QuickCut says, what QuickLaser says].
+const WORDS = [
+  ["clearing: 'pocket'", "clearing: 'fill'"],
+  ["'Not with Pocket yet", "'Not with Fill yet"],
+  ['inner/outer/clearing', 'inner/outer/fill'],
+  // A star can't be pocketed with a bit; a laser fills one.
+  ["clearOpt.hidden = clearOpt.disabled = star;", "clearOpt.hidden = clearOpt.disabled = false;"],
+  ["if (star && $('qc-poly-cut-type').value === 'clearing') {", "if (false) {"]
+];
+function reword(html) {
+  return WORDS.reduce((out, [from, to]) => {
+    if (!out.includes(from)) throw new Error('config.html no longer says ' + from + ': update WORDS in quicklaser/build.cjs.');
+    return out.split(from).join(to);
+  }, html);
+}
+
 function dialog() {
-  let html = rename(read('config.html'));
+  let html = reword(rename(read('config.html')));
+  // The version, under the title, as other plugins show theirs.
+  html = insertBefore(html, '<span class="qc-sidebar-unit" data-unit-badge>',
+    '<span class="ql-version">v' + info.version + '</span>\n        ', 'unit badge');
   html = insertBefore(html, '\n<script>\n(function() {\n',
-    '\n<style>\n' + read('quicklaser/laser-only.css') + '</style>', 'dialog <script>');
+    '\n<style>\n' + read('quicklaser/laser-only.css') + read('quicklaser/text/text-tab.css') + read('quicklaser/grid/grid-tab.css') +
+      read('quicklaser/fill/fill-card.css') + '</style>', 'dialog <script>');
   html = insertBefore(html, '\n  init();\n})();\n',
-    '\n' + read('quicklaser/laser-only.js'), 'init() call');
-  return html;
+    '\n' + read('quicklaser/laser-only.js') +
+    '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ';\n' +
+    read('quicklaser/text/text-core.cjs') + read('quicklaser/fill/fill-card.js') + read('quicklaser/text/text-tab.js') +
+    read('quicklaser/grid/grid-core.cjs') + read('quicklaser/grid/grid-tab.js') +
+    read('quicklaser/fill/shape-fill.cjs') + read('quicklaser/fill/shapes.js') +
+    read('quicklaser/sidebar.js') + read('quicklaser/launch.js'), 'init() call');
+  // When the page's scripts began, for launch.js to time the opening from.
+  return '<script>window.qlOpenedAt = performance.now();</script>\n' + html;
 }
 
 function manifest() {
@@ -65,11 +94,16 @@ function files() {
     'manifest.json': JSON.stringify(manifest(), null, 2) + '\n',
     'config.html': dialog(),
     'README.md': read('.github/README.md'),
-    'logo.png': fs.readFileSync(path.join(ROOT, 'logo.png')),
+    // QuickLaser's own icon, so the two are told apart in ncSender.
+    'logo.png': fs.readFileSync(path.join(__dirname, 'logo.png')),
     'LICENSE': read('LICENSE'),
     'LICENSE-GPL-3.0': read('LICENSE-GPL-3.0')
   };
   for (const f of fs.readdirSync(path.join(ROOT, 'lib')).sort()) out['lib/' + f] = rename(read('lib/' + f));
+  // The Text tab fetches these as it needs them; byte for byte, with their licences.
+  for (const dir of ['vendor', 'fonts']) {
+    for (const f of fs.readdirSync(path.join(__dirname, dir)).sort()) out[dir + '/' + f] = fs.readFileSync(path.join(__dirname, dir, f));
+  }
   return out;
 }
 
@@ -86,17 +120,23 @@ function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zip(entries, folder) {
+function zip(entries, folder, when = new Date()) {
+  // Files must be dated when they were built. ncSender's browser caches a
+  // plugin's icon by its file date: an old one is kept for years, and a new
+  // icon never shows.
+  const dosTime = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
+  const dosDate = ((when.getFullYear() - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
   const locals = [], central = [];
   let offset = 0;
   for (const [name, content] of Object.entries(entries)) {
     const data = Buffer.from(content), packed = zlib.deflateRawSync(data, { level: 9 });
     const id = Buffer.from(folder + '/' + name);
-    // version, flags, method (8: deflate), time, date (1980-01-01), crc, sizes, name length
+    // version, flags, method (8: deflate), time, date, crc, sizes, name length
     const meta = Buffer.alloc(24);
     meta.writeUInt16LE(20, 0);
     meta.writeUInt16LE(8, 4);
-    meta.writeUInt16LE(0x21, 8);
+    meta.writeUInt16LE(dosTime, 6);
+    meta.writeUInt16LE(dosDate, 8);
     meta.writeUInt32LE(crc32(data), 10);
     meta.writeUInt32LE(packed.length, 14);
     meta.writeUInt32LE(data.length, 18);

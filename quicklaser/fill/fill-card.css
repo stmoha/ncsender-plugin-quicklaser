@@ -1,0 +1,39 @@
+  /* QuickLaser: the Fill card in the Laser column, and Fill Settings. The card
+     shows where something is filled: Text, an engraved Test Grid, and a
+     shape whose Cut Type is Fill. */
+  #ql-fill-card { display: none; }
+  .qc-content[data-view="text"] #ql-fill-card,
+  .qc-content[data-view="testgrid"]:not(.qlg-cutting) #ql-fill-card,
+  .qc-content.qlf-filling #ql-fill-card { display: flex; flex-direction: column; gap: 10px; }
+  /* One card under the other, from the top, rather than sharing the height. On
+     a short window the column then scrolls by itself: it is as tall as the
+     panel and stays put, so what's below its foot would be out of reach. */
+  .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) #qc-common-cards > .qc-header-card { flex: 0 0 auto; }
+  .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) #qc-common-cards { overflow: hidden auto; }
+  /* Beside the tab, the cards run to the column's edge, which clips: room there
+     for the ring round a focused button or box, without moving anything. */
+  @media (orientation: landscape) and (min-width: 1200px) {
+    .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) .qc-panel > #qc-common-cards { margin-right: -8px; padding-right: 8px; }
+  }
+  /* QuickCut's Pocket fields: a fill has Fill Settings instead. */
+  .qc-rect-clearing-only, .qc-circ-clearing-only, .qc-poly-clearing-only, .qc-slt-clearing-only { display: none !important; }
+
+  /* Said more specifically than ncSender's own button style. */
+  .qc-wrapper .qc-header-card button.ql-btn, .qc-wrapper .ql-modal button.ql-btn {
+    display: inline-flex; align-items: center; justify-content: center; height: 40px; margin: 0; padding: 0 16px; line-height: 1;
+    border: 1px solid color-mix(in srgb, var(--color-text-primary) 16%, transparent); border-radius: 8px;
+    background: var(--color-surface-muted); color: var(--color-text-primary); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap;
+  }
+  .qc-wrapper .ql-modal button.ql-btn.ql-primary { background: var(--color-accent, #4a9df0); border-color: transparent; color: #fff; }
+  .qc-wrapper p#ql-fill-summary { margin: 0; }
+
+  .ql-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+  .ql-modal[hidden] { display: none; }
+  .ql-dialog { display: flex; flex-direction: column; gap: 14px; width: 420px; max-width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 20px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); }
+  .ql-dialog h3 { margin: 0; font-size: 1.05rem; }
+  .ql-dialog .qc-switch-label { display: flex; justify-content: space-between; }
+  .ql-dialog p.qc-mode-hint { margin: 0; }
+  .ql-radios { display: flex; flex-direction: column; gap: 10px; }
+  .ql-radio { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .ql-radio input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent, #4a9df0); }
+  .ql-actions { display: flex; justify-content: space-between; gap: 10px; }

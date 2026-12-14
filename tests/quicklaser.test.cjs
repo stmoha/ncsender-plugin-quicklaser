@@ -33,11 +33,23 @@ test('the built plugin has its own name, id and storage', () => {
   const block = '(QuickLaser settings - used by Load)';
   assert.ok(html.includes(block) && built('lib/quickcut-gcode.cjs').includes(block));
   assert.ok(html.includes('<span class="qc-sidebar-title">QuickLaser<'));
+  assert.ok(html.includes('<span class="ql-version">v' + info.version + '</span>'), 'the version, under the title');
+});
+
+test('the built plugin wears its own icon, not QuickCut\'s', () => {
+  const icon = fs.readFileSync(path.join(folder, 'logo.png'));
+  assert.ok(icon.equals(fs.readFileSync(path.join(ROOT, 'quicklaser/logo.png'))));
+  assert.ok(!icon.equals(fs.readFileSync(path.join(ROOT, 'logo.png'))));
 });
 
 test('the zip holds the plugin under its id', () => {
   const zip = fs.readFileSync(zipPath);
   assert.equal(zip.readUInt32LE(0), 0x04034b50);
+  // Dated now: ncSender serves the icon with its file date, and a browser
+  // keeps one dated long ago for years.
+  const d = zip.readUInt16LE(12);
+  const dated = new Date(1980 + (d >> 9), ((d >> 5) & 15) - 1, d & 31);
+  assert.ok(Math.abs(Date.now() - dated) < 2 * 86400e3, 'zip entries are dated ' + dated.toDateString());
   for (const f of ['manifest.json', 'config.html', 'logo.png', 'README.md', 'LICENSE-GPL-3.0', 'lib/quickcut-gcode.cjs']) {
     assert.ok(zip.includes(Buffer.from('com.ncsender.quicklaser/' + f)), f);
   }
@@ -62,6 +74,30 @@ test('what the laser-only styles hide is still there to hide', () => {
   assert.ok(html.includes(read('quicklaser/laser-only.css')));
   for (const [, name] of css.matchAll(/\.(qc-[\w-]+)/g)) {
     assert.match(source, new RegExp('class(Name)?="[^"]*\\b' + name + '\\b|classList\\.\\w+\\(\'' + name + '\''), name);
+  }
+});
+
+test('the dialog shows as soon as it is wired, and says it is opening until then', () => {
+  const source = read('config.html');
+  // What launch.js replaces, and where it must come in QuickCut's opening.
+  // Every function launch.js replaces must still be QuickCut's (or our own), by that name.
+  const replaced = [...read('quicklaser/launch.js').matchAll(/^ {4}([A-Za-z]+) = (?:step\(|later\(|function)/gm)].map((m) => m[1]);
+  assert.ok(replaced.length >= 20, 'found ' + replaced.length);
+  for (const name of replaced) assert.match(source, new RegExp('function ' + name + '\\('), name);
+  assert.match(source, /\n    wireIdlePause\(\);\n[\s\S]*?Promise\.all\(\[toolsRead/, 'the last thing wired before the wait');
+  assert.match(source, /firmware fetch failed[^\n]*\n    }\n    renderOriginPickers\(\);\n/, 'the first thing after the reads, for the timing');
+  assert.equal(html.split(read('quicklaser/launch.js')).length, 2, 'once');
+  assert.ok(html.startsWith('<script>window.qlOpenedAt = performance.now();</script>'));
+  assert.ok(html.includes('.qc-wrapper.qc-loading::after'));
+});
+
+test('a tab not drawn while opening is drawn when it is picked', () => {
+  const source = read('config.html');
+  const from = source.indexOf('  function switchTab(target) {'), switching = source.slice(from, source.indexOf('\n  }\n', from));
+  const skipped = [...read('quicklaser/launch.js').matchAll(/^ {4}(\w+) = later\('(\w+)', \1\);$/gm)];
+  assert.equal(skipped.length, 9);
+  for (const [, draw, view] of skipped) {
+    assert.match(switching, new RegExp("target === '" + view + "'\\) (setTimeout\\()?" + draw + '\\b'), view);
   }
 });
 
