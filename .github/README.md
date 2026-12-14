@@ -12,8 +12,9 @@ It works like LightBurn: the program **never moves Z**, so wherever Z is when yo
 - **Cutter:** a straight parting cut to an exact size.
 - **Text:** formatted text to engrave, outline or write with single strokes. See below.
 - **Test Grid:** squares at stepped speeds and powers, to find the settings for a material. See below.
-- **Laser Power (S)** is the S of `M3`, in the range of grblHAL's `$30`.
-- **Feed Rate** is the speed of every cut, in mm/min or in/min.
+- **Laser Power (%)** is a percent of the laser's full power, as is every power in QuickLaser: the Test Grid's, Material Settings', the labels burned on a test card. What S that is in the program is said in one place, under the box: 100% is the laser's own max S. On a machine with a router and a laser that is not `$30` (the router's top speed) but the laser spindle's: the spindle named in ncSender Pro's **Laser Settings**, and `$730` if it is grblHAL's PWM2. Where the machine doesn't say, S1000 is taken and the line says so. Saved settings and programs keep the S.
+- **Material Settings** gives a best guess at power, speed and passes for a material, its thickness and the laser's optical power, for a cut, a scored line or a fill; **Use** puts one in the Laser card. The numbers are ncsender-laser-feeds', worked out from laser makers' charts and not tested on your laser: try them on scrap, or burn a Test Grid around them. **Fastest Line** and **Fastest Fill** there are the speeds a guess is held to, with the power turned down to give the same burn: they start at 3000 and 6000 mm/min, which suit a heavy gantry, and a machine that draws cleanly faster does the same job in less time with them raised (a Test Grid shows where lines start to wobble). Neither goes over the machine's max feed.
+- **Feed Rate** is the speed of every cut. The unit beside it, and beside every other speed in QuickLaser, is a button: tap it to go through in/min, in/s, mm/s and mm/min, whatever units the machine uses. Every speed changes with it, typed or shown, and the choice is kept. A speed can also be typed with its own unit (`20mm/s`, `100ipm`). The program is the same either way: its `F` is its own units a minute.
 - **Passes** cuts the whole shape that many times at the same focus.
 - **Beam Width** is the width of the cut. Outside cuts run half a beam outside the shape and Inside cuts half a beam inside, so the size you type is the finished size.
 - **Fill** engraves inside a shape, in place of QuickCut's Pocket. See below.
@@ -57,7 +58,7 @@ The built-in fonts cover English and Western European characters. Outlines are t
 A square for every pairing of speed and power, on a scrap of your material. Power rises to the right and speed falls towards the back, so the gentlest square is front left and the strongest back right.
 
 - **Engrave** fills the squares, with `M4` as text is engraved. **Cut** traces their edges, with `M3` as shapes are cut; raise **Passes** to test cutting through.
-- Set the range and number of each, the square size and the gap. Powers start at S100 to S1000, or lower if grblHAL's `$30` is under 1000.
+- Set the range and number of each, the square size and the gap. Powers start at 10% to 100%. The labels burned beside the squares say powers in percent and speeds in the unit chosen for speeds.
 - **Burn Labels** writes the speeds, powers and an optional title beside the squares, at their own power and speed. They burn first.
 - **Card Edge** can **Etch** a line round the whole test, or **Cut Out** the card, with a margin round it. Etch and Cut Out each keep their own power and speed, and Cut Out its own passes. The edge comes last, so a card cut free can't spoil the rest.
 
@@ -95,10 +96,14 @@ The script never pushes. The tests fail when QuickCut adds a tab, shape or gener
 | `quicklaser/text/` | The Text tab: `text-core.cjs` turns text into paths and a program, `text-tab.js` is the screen. |
 | `quicklaser/grid/` | The Test Grid tab, split the same way. |
 | `quicklaser/fill/` | The Fill settings, and the shapes' Fill, made from QuickCut's inside cut. |
+| `quicklaser/material/` | Material Settings: `material-core.cjs` asks the library, `material-card.js` is the screen. `laser-feeds.global.js` is a copy of ncsender-laser-feeds, a library of its own kept beside this repository; `node quicklaser/sync-laser-feeds.cjs` copies a new version in. |
+| `quicklaser/laser-spindle.js` | The laser's max S, from the spindle the library finds. |
+| `quicklaser/power/` | Power as a percent of that: `power-core.cjs` converts, `power-percent.js` puts a percent box in front of QuickCut's S box, which stays as what the program is made from. |
+| `quicklaser/speed/` | The speed units: `speed-core.cjs` converts, `speed-units.js` stands in for QuickCut's readers of a speed box while another unit than the machine's is chosen. |
 | `quicklaser/fonts/`, `vendor/` | The fonts and the two libraries these tabs load, each with its licence. |
 | `quicklaser/sidebar.js` | One flat sidebar, made from QuickCut's in the built page. |
 | `quicklaser/build.cjs` | Puts it all together in `quicklaser/dist/`, as a folder and a zip. |
-| `tests/` | QuickCut's tests, plus `laser.test.cjs`, `quicklaser.test.cjs`, `quicklaser-text.test.cjs`, `quicklaser-grid.test.cjs` and `quicklaser-fill.test.cjs`. |
+| `tests/` | QuickCut's tests, plus `laser.test.cjs`, `quicklaser.test.cjs`, `quicklaser-text.test.cjs`, `quicklaser-grid.test.cjs`, `quicklaser-fill.test.cjs`, `quicklaser-material.test.cjs`, `quicklaser-spindle.test.cjs`, `quicklaser-speed.test.cjs` and `quicklaser-power.test.cjs`. |
 
 To release: raise `version` in `quicklaser/plugin.json`, run `node quicklaser/build.cjs`, and attach the zip to a GitHub release tagged `v<version>`. [ncSender's plugin registry](https://github.com/siganberg/ncSender.plugins-registry/blob/main/CONTRIBUTING.md) reads it, so:
 

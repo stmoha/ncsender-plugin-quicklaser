@@ -1,0 +1,11 @@
+  /* QuickLaser: the unit beside a speed, which a tap changes everywhere. Said
+     more specifically than ncSender's own button style. */
+  .qc-wrapper button.ql-speed-unit {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 22px; margin: -3px 0 -3px 4px; padding: 0 9px; line-height: 1;
+    border: 1px solid color-mix(in srgb, var(--color-accent, #4a9df0) 45%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent, #4a9df0) 12%, transparent); color: var(--color-text-primary);
+    font: inherit; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; vertical-align: baseline;
+  }
+  .qc-wrapper button.ql-speed-unit svg { flex: none; color: var(--color-accent, #4a9df0); }
+  .qc-wrapper button.ql-speed-unit:active { transform: translateY(1px); }
+  .qc-wrapper button.ql-speed-unit:hover { background: color-mix(in srgb, var(--color-accent, #4a9df0) 22%, transparent); opacity: 1; }

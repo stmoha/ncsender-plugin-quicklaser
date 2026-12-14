@@ -143,7 +143,9 @@
         var label = root.querySelector('label[for="' + input.id + '"]');
         if (!label) return;
         if (!label.dataset.name) label.dataset.name = label.textContent;
-        label.textContent = label.dataset.name + ' (' + (state.isImperial ? 'in' : 'mm') + (input.getAttribute('data-unit') === 'feed' ? '/min' : '') + ')';
+        // A speed's unit is a button, which changes it everywhere.
+        if (input.getAttribute('data-unit') === 'feed') qlSpeed.label(label, label.dataset.name);
+        else label.textContent = label.dataset.name + ' (' + (state.isImperial ? 'in' : 'mm') + ')';
       });
     }
     // The settings a program of this shape carries, or null.

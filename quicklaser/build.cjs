@@ -4,8 +4,8 @@
 // The sources keep QuickCut's names, so merging QuickCut's updates stays
 // clean. QuickLaser's identity (quicklaser/plugin.json) and its laser-only
 // layer (laser-only.js / .css) are put on here, in the built copy, as are its
-// Text tab (text/), its Test Grid tab (grid/) and its Fill (fill/), with their
-// libraries (vendor/) and fonts (fonts/).
+// Text tab (text/), its Test Grid tab (grid/), its Fill (fill/), its
+// speed units (speed/), its percent power (power/) and its Material Settings (material/), with their libraries (vendor/) and fonts (fonts/).
 //
 //   node quicklaser/build.cjs
 //
@@ -63,11 +63,16 @@ function dialog() {
     '<span class="ql-version">v' + info.version + '</span>\n        ', 'unit badge');
   html = insertBefore(html, '\n<script>\n(function() {\n',
     '\n<style>\n' + read('quicklaser/laser-only.css') + read('quicklaser/text/text-tab.css') + read('quicklaser/grid/grid-tab.css') +
-      read('quicklaser/fill/fill-card.css') + '</style>', 'dialog <script>');
+      read('quicklaser/fill/fill-card.css') + read('quicklaser/material/material-card.css') + read('quicklaser/speed/speed-units.css') + read('quicklaser/power/power-percent.css') + '</style>', 'dialog <script>');
   html = insertBefore(html, '\n  init();\n})();\n',
     '\n' + read('quicklaser/laser-only.js') +
     '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ', QL_ID = ' + JSON.stringify(info.id) + ';\n' +
-    read('quicklaser/text/text-core.cjs') + read('quicklaser/fill/fill-card.js') + read('quicklaser/text/text-tab.js') +
+    read('quicklaser/speed/speed-core.cjs') + read('quicklaser/speed/speed-units.js') +
+    read('quicklaser/material/laser-feeds.global.js') + read('quicklaser/laser-spindle.js') +
+    read('quicklaser/power/power-core.cjs') + read('quicklaser/power/power-percent.js') +
+    read('quicklaser/text/text-core.cjs') + read('quicklaser/fill/fill-card.js') +
+    read('quicklaser/material/material-core.cjs') + read('quicklaser/material/material-card.js') +
+    read('quicklaser/text/text-tab.js') +
     read('quicklaser/grid/grid-core.cjs') + read('quicklaser/grid/grid-tab.js') +
     read('quicklaser/fill/shape-fill.cjs') + read('quicklaser/fill/shapes.js') +
     read('quicklaser/sidebar.js') + read('quicklaser/launch.js'), 'init() call');

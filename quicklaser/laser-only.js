@@ -62,7 +62,7 @@
       };
       HELP_SHARED.tool = { title: 'Laser and saving', notes: [
         'The program <em>never moves Z</em>, so the beam cuts from wherever Z is when you press Run: focus the laser on the work first. <strong>Lift to Safe Z at End</strong> adds the one Z move, after the laser is off.',
-        '<strong>Laser Power (S)</strong> is the S of <code>M3</code>. <strong>Feed Rate</strong> is the speed of every cut. <strong>Passes</strong> cuts the whole shape again at the same Z.',
+        '<strong>Laser Power</strong> is a percent of the laser&rsquo;s full power, here and everywhere else in QuickLaser. What S that is in the program is said once, under the box: 100% is the max S of the laser&rsquo;s spindle, the one ncSender&rsquo;s Laser Settings name. <strong>Feed Rate</strong> is the speed of every cut. <strong>Passes</strong> cuts the whole shape again at the same Z.',
         '<strong>Beam Width</strong> is the width of the cut: an Outer cut runs half a beam outside the shape and an Inner one half a beam inside, so the size you type is the finished size.',
         'The beam comes on with <code>M3</code> and off with <code>M5</code>. grblHAL needs laser mode (<code>$32=1</code>) so that rapids keep it off.',
         'Each tab remembers the values you last generated with.',

@@ -18,6 +18,20 @@ function makeQuickLaserGrid(text) {
     return out.sort(function(a, b) { return a - b; });
   }
 
+  // A speed as the labels say it. p.speedPer: the program's units a minute in
+  // one of the unit the dialog shows speeds in (60 for mm/s on a metric
+  // machine), with p.speedLabel its name; without them, the program's own.
+  function speedText(feed, p) {
+    if (!(p.speedPer > 0)) return String(feed);
+    var v = feed / p.speedPer, a = Math.abs(v);
+    return String(parseFloat(v.toFixed(a < 1 ? 3 : a < 10 ? 2 : a < 100 ? 1 : 0)));
+  }
+  // A power as the labels say it: a percent of p.powerMax, the S of the
+  // laser's full power; without it, the S itself.
+  function powerText(s, p) { return p.powerMax > 0 ? String(parseFloat((s / p.powerMax * 100).toFixed(1))) : String(s); }
+  function powerTitle(p) { return p.powerMax > 0 ? 'Power (%)' : 'Power (S)'; }
+  function speedTitle(p) { return 'Speed (' + (p.speedPer > 0 && p.speedLabel ? p.speedLabel : (p.imperial ? 'in' : 'mm') + '/min') + ')'; }
+
   // The line round the whole card: etched, or cut to take it out of the scrap.
   // Each has its own power and speed, and a cut its own passes. null: none.
   function edgeOf(p) {
@@ -112,25 +126,25 @@ function makeQuickLaserGrid(text) {
     };
 
     var cap = Math.max(1.5, Math.min(4, p.size * 0.26));
-    var widest = Math.max.apply(null, g.powers.map(function(v) { return write(String(v), cap).w; }));
+    var widest = Math.max.apply(null, g.powers.map(function(v) { return write(powerText(v, p), cap).w; }));
     if (widest > g.pitch * 0.9) cap *= g.pitch * 0.9 / widest;
-    var off = Math.max(1, cap * 0.7), unit = p.imperial ? 'in' : 'mm';
+    var off = Math.max(1, cap * 0.7);
 
     g.powers.forEach(function(v, i) {
-      var t = write(String(v), cap);
+      var t = write(powerText(v, p), cap);
       put(t, i * g.pitch + p.size / 2 - t.w / 2, -off - cap);
     });
-    var across = write('Power (S)', cap);
+    var across = write(powerTitle(p), cap);
     put(across, g.W / 2 - across.w / 2, -off - cap * 2.9);
 
     var rowWidth = 0;
     g.feeds.forEach(function(v, j) {
-      var t = write(String(v), cap);
+      var t = write(speedText(v, p), cap);
       if (t.w > rowWidth) rowWidth = t.w;
       put(t, -off - t.w, j * g.pitch + p.size / 2 - cap / 2);
     });
     // Turned a quarter, to read from front to back.
-    var up = write('Speed (' + unit + '/min)', cap);
+    var up = write(speedTitle(p), cap);
     var x = -off - rowWidth - cap * 0.9, y = g.H / 2 - up.w / 2;
     up.paths.forEach(function(path) { out.push(path.map(function(q) { return { x: x - q.y, y: y + q.x }; })); });
 
@@ -255,6 +269,6 @@ function makeQuickLaserGrid(text) {
     return out.join('\n') + '\n';
   }
 
-  return { steps: steps, check: check, plan: plan, gcode: gcode, runSeconds: runSeconds };
+  return { steps: steps, check: check, plan: plan, gcode: gcode, runSeconds: runSeconds, speedText: speedText, speedTitle: speedTitle, powerText: powerText, powerTitle: powerTitle };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeQuickLaserGrid;

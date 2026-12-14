@@ -1,0 +1,14 @@
+  /* QuickLaser: the Material card in the Laser column, and Material Settings. */
+  #ql-mat-card { flex: 0 0 auto; gap: 10px; }
+  .qc-wrapper p#ql-mat-summary { margin: 0; }
+  .ql-mat-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; }
+  .ql-mat-rows:empty { display: none; }
+  .ql-mat-op { font-weight: 600; }
+  .ql-mat-val { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+  .ql-mat-note, .ql-mat-rows .ql-mat-no { color: var(--color-warning, #d9822b); font-size: 0.85rem; }
+  .ql-mat-rows .ql-mat-no { grid-column: 1 / -1; margin: 0; font-size: inherit; }
+  .qc-wrapper .ql-modal button.ql-btn:disabled { opacity: 0.45; cursor: default; }
+  /* QuickCut's fields are never narrower than their widest word, and a menu's
+     is its longest choice: here it keeps to the window's width. */
+  .ql-dialog > .qc-field { min-width: 0; }
+  .ql-dialog .qc-select { min-width: 0; max-width: 100%; }

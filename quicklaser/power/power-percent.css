@@ -1,0 +1,6 @@
+  /* QuickLaser: power as a percent. QuickCut's own Laser Power box, in S,
+     stays in the page as what the program is made from, out of sight. */
+  .qc-wrapper .ql-power-s { display: none !important; }
+  .qc-wrapper p#ql-power-full { margin: 4px 0 0; }
+  /* The Test Grid has its own powers: as QuickCut's box there (grid-tab.css). */
+  .qc-content[data-view="testgrid"] .qc-field:has(#ql-power) { display: none; }

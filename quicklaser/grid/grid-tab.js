@@ -4,7 +4,7 @@
   // grid-core.cjs.
   var qlGrid = (function() {
     var core = makeQuickLaserGrid(qlText.core), ui = qlText.ui;
-    var job = null, saved = null, filled = false, maxS = 0, labelFont = null;
+    var job = null, saved = null, filled = false, labelFont = null;
     var renderTimer = null, saveTimer = null, renderRun = 0, mode = 'engrave', edge = 'none';
     // The fields of the card's edge: which of Etch and Cut Out shows each.
     var EDGE_FIELDS = { epower: 'etch', efeed: 'etch', cpower: 'cut', cfeed: 'cut', cpasses: 'cut', margin: 'etch cut' };
@@ -32,8 +32,8 @@
           '<h4 class="qc-header-card-title">Squares</h4>' +
           '<div class="qlt-toolbar"><span class="qlt-group">' + tool('engrave', 'Engrave', 'Fill each square, as text and pockets are engraved') + tool('cut', 'Cut', 'Trace each square’s edge, as shapes are cut') + '</span></div>' +
           '<div class="qc-row-3">' +
-            number('pfrom', 'Power From (S)', 'min="1" step="10"', 'The S of the left column.') +
-            number('pto', 'Power To (S)', 'min="1" step="10"', 'The S of the right column.') +
+            number('pfrom', 'Power From (%)', 'data-power min="1" max="100" step="1"', 'The power of the left column, as a percent of the laser&rsquo;s full power.') +
+            number('pto', 'Power To (%)', 'data-power min="1" max="100" step="1"', 'The power of the right column, as a percent of the laser&rsquo;s full power.') +
             number('cols', 'Columns', 'min="1" max="12" step="1"', 'How many powers to try.') +
           '</div>' +
           '<div class="qc-row-3">' +
@@ -51,7 +51,7 @@
           '<h4 class="qc-header-card-title">Labels</h4>' +
           '<label class="qc-switch-label" title="Burns the speeds and powers beside the squares, so the scrap says what each one was."><span>Burn Labels</span><span class="qc-switch"><input type="checkbox" id="qlg-labels" checked><span class="qc-switch-track"></span></span></label>' +
           '<div class="qc-row-3">' +
-            number('lpower', 'Label Power (S)', 'min="1" step="10"', 'A power that marks this material without burning it through.') +
+            number('lpower', 'Label Power (%)', 'data-power min="1" max="100" step="1"', 'A power that marks this material without burning it through.') +
             measure('lfeed', 'Label Speed', 'feed', 'min="1" step="1"', 'The Feed Rate of the labels.') +
             ui.field('qlg-title', 'Title', 'type="text" maxlength="40" placeholder="e.g. birch ply"', 'Burned above the grid: the material, the date.') +
           '</div>' +
@@ -62,9 +62,9 @@
             tool('edge-etch', 'Etch', 'Draw a line round the whole test') +
             tool('edge-cut', 'Cut Out', 'Cut the whole test out of the scrap, after everything else is burned') + '</span></div>' +
           '<div class="qlg-edge-row">' +
-            number('epower', 'Etch Power (S)', 'min="1" step="10"', 'A power that marks this material without burning it through.') +
+            number('epower', 'Etch Power (%)', 'data-power min="1" max="100" step="1"', 'A power that marks this material without burning it through.') +
             measure('efeed', 'Etch Speed', 'feed', 'min="1" step="1"', 'The Feed Rate of the etched line.') +
-            number('cpower', 'Cut Power (S)', 'min="1" step="10"', 'The power that cuts through this material.') +
+            number('cpower', 'Cut Power (%)', 'data-power min="1" max="100" step="1"', 'The power that cuts through this material.') +
             measure('cfeed', 'Cut Speed', 'feed', 'min="1" step="1"', 'The Feed Rate that cuts through this material.') +
             number('cpasses', 'Cut Passes', 'min="1" max="99" step="1"', 'How many times the edge is traced. The squares have their own, in the Laser column.') +
             measure('margin', 'Margin', 'length', 'min="0" step="1"', 'Room between the edge and the squares and labels.') +
@@ -80,8 +80,8 @@
     // Settings keep lengths in mm and speeds in mm/min, so a change of the
     // app's units keeps them.
     function defaults() {
-      // S100 to S1000, or less where the machine's top S is lower.
-      var imp = state.isImperial, most = maxS > 0 ? Math.min(maxS, 1000) : 1000;
+      // 10% to 100% of the laser's full power.
+      var imp = state.isImperial, most = qlPower.full();
       return {
         mode: 'engrave', cols: 5, rows: 5, powerFrom: Math.round(most * 0.1), powerTo: most,
         feedFrom: imp ? 20 * 25.4 : 500, feedTo: imp ? 120 * 25.4 : 3000,
@@ -96,26 +96,38 @@
     function fill(s) {
       s = Object.assign(defaults(), s);
       setMode(s.mode);
-      [['pfrom', s.powerFrom], ['pto', s.powerTo], ['cols', s.cols], ['rows', s.rows], ['ffrom', shown(s.feedFrom)], ['fto', shown(s.feedTo)],
+      [['cols', s.cols], ['rows', s.rows],
         ['size', shown(s.size)], ['gap', shown(s.gap)],
-        ['lpower', s.labelPower], ['lfeed', shown(s.labelFeed)], ['title', s.title || ''], ['offx', shown(s.offsetX || 0)], ['offy', shown(s.offsetY || 0)],
-        ['epower', s.etchPower], ['efeed', shown(s.etchFeed)], ['cpower', s.cutPower], ['cfeed', shown(s.cutFeed)], ['cpasses', s.cutPasses], ['margin', shown(s.margin)]
+        ['title', s.title || ''], ['offx', shown(s.offsetX || 0)], ['offy', shown(s.offsetY || 0)],
+        ['cpasses', s.cutPasses], ['margin', shown(s.margin)]
       ].forEach(function(f) { el(f[0]).value = f[1]; });
+      // Powers, as a percent of the laser's full power: settings keep the S.
+      [['pfrom', s.powerFrom], ['pto', s.powerTo], ['lpower', s.labelPower], ['epower', s.etchPower], ['cpower', s.cutPower]].forEach(function(f) { qlPower.write(el(f[0]), f[1]); });
+      // Speeds, in the unit chosen for them.
+      [['ffrom', s.feedFrom], ['fto', s.feedTo], ['lfeed', s.labelFeed], ['efeed', s.etchFeed], ['cfeed', s.cutFeed]].forEach(function(f) { writeFeed('qlg-' + f[0], f[1]); });
       el('labels').checked = s.labels !== false;
       originAt.set(s.origin);
       labelFields();
       setEdge(s.edge);
       filled = true;
     }
-    // What the form says: lengths in mm, speeds as typed.
+    // What the form says: lengths in mm, speeds in the program's units a
+    // minute, powers as the S of M3 and M4.
     function values() {
-      var v = function(id) { return num('qlg-' + id, 0); };
+      var v = function(id) {
+        if (!el(id).hasAttribute('data-power')) return num('qlg-' + id, 0);
+        var s = qlPower.read(el(id));
+        return isFinite(s) ? s : 0;
+      };
       var beam = displayToMm(num('qc-laser-beam', 0));
       return {
         mode: mode, cols: v('cols'), rows: v('rows'), powerFrom: v('pfrom'), powerTo: v('pto'), feedFrom: v('ffrom'), feedTo: v('fto'),
         size: displayToMm(v('size')), gap: displayToMm(v('gap')), fill: qlFill.get(),
         beam: beam > 0 ? beam : 0.1, passes: Math.max(1, Math.floor(num('qc-laser-passes', 1))),
         labels: el('labels').checked, labelPower: v('lpower'), labelFeed: v('lfeed'), title: el('title').value,
+        // The labels burned on the card say powers and speeds as the dialog shows them.
+        powerMax: qlPower.full(),
+        speedLabel: qlSpeed.own() ? '' : qlSpeed.id(), speedPer: qlSpeed.own() ? 0 : qlSpeed.perProgram(),
         imperial: state.isImperial, origin: originAt.get(), offsetX: displayToMm(v('offx')), offsetY: displayToMm(v('offy')),
         edge: edge, margin: displayToMm(v('margin')), etchPower: v('epower'), etchFeed: v('efeed'), cutPower: v('cpower'), cutFeed: v('cfeed'), cutPasses: v('cpasses')
       };
@@ -165,18 +177,17 @@
       ['input', 'change'].forEach(function(ev) { el(id).addEventListener(ev, changed); });
     });
     qlFill.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
+    qlSpeed.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
     // The Laser card's Beam Width and Passes are used here too.
     ['qc-laser-beam', 'qc-laser-passes'].forEach(function(id) {
       ['input', 'change'].forEach(function(ev) { $(id).addEventListener(ev, function() { if (state.currentTab === 'testgrid') renderSoon(); }); });
     });
 
-    // The machine's top S: the limit, and a lower start where it is under 1000.
-    fetch(BASE_URL + '/api/firmware').then(function(r) { return r.json(); }).then(function(fw) {
-      var top = parseFloat(fw && fw.settings && fw.settings['30'] && fw.settings['30'].value);
-      if (!(top > 0) || !rootAlive()) return;
-      maxS = top;
-      if (filled && !saved) { fill(); if (state.currentTab === 'testgrid') renderSoon(); }
-    }).catch(function() {});
+    // The laser's max S, once known: the starting powers are percents of it.
+    qlPower.onChange(function() {
+      if (filled && !saved) fill();
+      if (state.currentTab === 'testgrid') renderSoon();
+    });
 
     // --------------------------------- Preview ---------------------------------
     function note(text, bad) {
@@ -200,8 +211,8 @@
         var v = values();
         job = null;
         try {
-          if (maxS > 0 && Math.max(v.powerFrom, v.powerTo, v.labels ? v.labelPower : 0,
-            v.edge === 'etch' ? v.etchPower : 0, v.edge === 'cut' ? v.cutPower : 0) > maxS) throw new Error('Power is more than the max S ($30), ' + maxS + '.');
+          if (Math.max(v.powerFrom, v.powerTo, v.labels ? v.labelPower : 0,
+            v.edge === 'etch' ? v.etchPower : 0, v.edge === 'cut' ? v.cutPower : 0) > qlPower.full()) throw new Error('Power is more than 100%.');
           job = core.plan(v, font);
         } catch (e) {
           el('preview').innerHTML = '';
@@ -216,14 +227,14 @@
       // Darker where the square gets more power for its speed.
       var dose = function(c) { return c.power / c.feed; };
       var most = Math.max.apply(null, job.cells.map(dose));
-      var unit = v.imperial ? ' in/min' : ' mm/min';
+      var unit = ' ' + qlSpeed.id();
       ui.paint(el('preview'), b, function(f) {
         return job.cells.map(function(c) {
           var strength = fixed(0.1 + 0.9 * Math.sqrt(dose(c) / most));
           var look = v.mode === 'cut'
             ? 'fill:rgba(0,0,0,0);stroke:#5a1a0c;stroke-opacity:' + strength + ';stroke-width:' + fixed(Math.max(v.beam, 2 * f.px))
             : 'fill:#4a1c10;fill-opacity:' + strength;
-          return '<rect style="' + look + '" x="' + fixed(c.x) + '" y="' + fixed(-c.y - c.size) + '" width="' + fixed(c.size) + '" height="' + fixed(c.size) + '"><title>S' + c.power + ' at ' + c.feed + unit + '</title></rect>';
+          return '<rect style="' + look + '" x="' + fixed(c.x) + '" y="' + fixed(-c.y - c.size) + '" width="' + fixed(c.size) + '" height="' + fixed(c.size) + '"><title>' + qlPower.text(c.power) + ' at ' + qlSpeed.shownProgram(c.feed) + unit + '</title></rect>';
         }).join('') +
           '<path class="qlt-lines" style="stroke:#7a2418;stroke-width:' + fixed(Math.max(v.beam, 1.1 * f.px)) + '" d="' + ui.pathData(job.labels) + '"/>' +
           (job.edge ? '<path class="qlt-lines" style="stroke:' + (job.edge.kind === 'cut' ? '#160500' : '#7a2418') + ';stroke-width:' +
