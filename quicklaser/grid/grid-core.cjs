@@ -201,6 +201,7 @@ function makeQuickLaserGrid(text) {
       comment('Size: ' + num(job.box.x1 - job.box.x0) + ' x ' + num(job.box.y1 - job.box.y0) + unit),
       comment('Beam Width: ' + s.beam + unit),
       comment(cut ? 'Cut: each square\'s edge is traced' : 'Fill: ' + text.fillWords(fill)),
+      !cut && fill.scanOffset.length ? comment('Scanning Offset: each row is moved by its speed\'s') : null,
       job.edge ? comment('Card edge: ' + (job.edge.kind === 'cut' ? 'cut out, ' + job.edge.passes + ' pass' + (job.edge.passes === 1 ? '' : 'es') : 'etched') +
         ', S' + job.edge.power + ' at F' + job.edge.feed) : null,
       comment('Laser: needs grblHAL laser mode ($32=1), so rapids keep the beam off'),
@@ -228,9 +229,9 @@ function makeQuickLaserGrid(text) {
     // wherever it runs past an end or crosses a gap.
     var at = function(q) { return 'X' + num(q.x) + ' Y' + num(q.y); };
     var sweeps = function(all, f, p) {
-      var over = text.overscanMm(fill, f / k);
+      var over = text.overscanMm(fill, f / k), shift = text.scanOffsetFor(fill.scanOffset, f / k);
       all.forEach(function(sweep) {
-        var line = text.sweepRun(sweep, over), last = at(line.from), now = null;
+        var line = text.sweepRun(sweep, over, shift), last = at(line.from), now = null;
         out.push('G0 ' + last + ' S0');
         line.moves.forEach(function(m) {
           var to = at(m), power = m.burn ? p : 0;

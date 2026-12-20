@@ -38,7 +38,7 @@ function filled(kind, params, fill, imperial = false) {
 }
 
 test('the Fill settings start as LightBurn has them', () => {
-  assert.deepEqual(T.fillSettings(), { lpi: 254, bidirectional: true, crossHatch: false, scanAngle: 0, overscanOn: true, overscan: 2.5, grouping: 'all' });
+  assert.deepEqual(T.fillSettings(), { lpi: 254, bidirectional: true, crossHatch: false, scanAngle: 0, overscanOn: true, overscan: 2.5, grouping: 'all', scanOffset: [] });
   near(T.interval(T.fillSettings()), 0.1, 1e-12, '254 lines an inch');
   assert.deepEqual(T.fillSettings({ lpi: '', overscan: '99', grouping: 'no', scanAngle: 'x' }),
     { ...T.fillSettings(), overscan: 50 });
@@ -59,6 +59,64 @@ test('overscanning is that share of a second\'s travel', () => {
   // LightBurn: 2.5% at 10 mm/s is 0.25 mm (0.01 in).
   near(T.overscanMm(T.fillSettings(), 600), 0.25, 1e-12, '10 mm/s');
   assert.equal(T.overscanMm(T.fillSettings({ overscanOn: false }), 600), 0);
+});
+
+test('the Overscan a machine needs comes from its acceleration', () => {
+  // From a stop, v²/2a of travel: 200 mm/s at 500 mm/s² is 40 mm, 20% of a second's.
+  assert.equal(T.overscanNeeded(12000, 500), 20);
+  assert.equal(T.overscanNeeded(6000, 500), 10);
+  assert.equal(T.overscanNeeded(600, 500), 1);
+  // Up to the box's next half.
+  assert.equal(T.overscanNeeded(3000, 1500), 2);     // 1.67
+  assert.equal(T.overscanNeeded(3000, 4000), 1);     // 0.625
+  for (const [feed, accel] of [[0, 500], [12000, 0], [NaN, 500], [12000, undefined]]) assert.equal(T.overscanNeeded(feed, accel), null);
+  // 2.5% at 200 mm/s is 5 mm: the head is at 70.7 mm/s there, not 200.
+  near(T.speedAfter(5, 500, 12000), Math.sqrt(2 * 500 * 5) * 60, 1e-9, 'short of speed');
+  assert.equal(T.speedAfter(40, 500, 12000), 12000);
+  assert.equal(T.speedAfter(400, 500, 12000), 12000, 'never faster than the speed set');
+  assert.equal(T.speedAfter(0, 500, 12000), 0);
+});
+
+test('each axis does its share of a line at an angle', () => {
+  assert.equal(T.accelAlong(500, 2000, 0), 500);
+  assert.equal(T.accelAlong(500, 2000, 180), 500);
+  assert.equal(T.accelAlong(500, 2000, 90), 2000);
+  near(T.accelAlong(500, 500, 45), 500 * Math.SQRT2, 1e-9, 'a diagonal');
+  near(T.accelAlong(500, 2000, 45), 500 * Math.SQRT2, 1e-9, 'X holds a diagonal back');
+  // Not known for the axis the lines run along: not known.
+  assert.equal(T.accelAlong(0, 2000, 0), 0);
+  assert.equal(T.accelAlong(500, 0, 0), 500);
+  assert.equal(T.accelAlong(500, 0, 30), 0);
+  // Cross-Hatch runs both ways: the slower.
+  assert.equal(T.fillAccel(T.fillSettings({ crossHatch: true }), 2000, 500), 500);
+  assert.equal(T.fillAccel(T.fillSettings(), 2000, 500), 2000);
+});
+
+test('Fill Settings says whether the Overscan set reaches the speed', () => {
+  // 2.5% at 200 mm/s on a machine with $120 = 500.
+  const short = T.overscanAdvice(T.fillSettings(), 12000, 500, 800);
+  assert.deepEqual([short.enough, short.needed, short.use, short.useMm, short.settings, short.accel], [false, 20, 20, 40, '$120', 500]);
+  near(short.startMm / 60, 70.71, 0.01, 'the speed it starts to burn at');
+  assert.equal(short.useStartMm, 12000);
+  assert.equal(T.overscanAdvice(T.fillSettings({ overscan: 20 }), 12000, 500, 800).enough, true);
+  assert.equal(T.overscanAdvice(T.fillSettings({ overscan: 19.5 }), 12000, 500, 800).enough, false);
+  // 10 mm/s needs 1%: LightBurn's 2.5% is plenty.
+  assert.equal(T.overscanAdvice(T.fillSettings(), 600, 500, 800).enough, true);
+  // Off: from a stop.
+  const off = T.overscanAdvice(T.fillSettings({ overscanOn: false, overscan: 20 }), 12000, 500, 800);
+  assert.deepEqual([off.enough, off.startMm], [false, 0]);
+  // Which setting it came from.
+  assert.equal(T.overscanAdvice(T.fillSettings({ scanAngle: 90 }), 12000, 500, 800).settings, '$121');
+  assert.equal(T.overscanAdvice(T.fillSettings({ scanAngle: 90 }), 12000, 500, 800).needed, 12.5);
+  assert.equal(T.overscanAdvice(T.fillSettings({ scanAngle: 30 }), 12000, 500, 800).settings, '$120, $121');
+  assert.equal(T.overscanAdvice(T.fillSettings({ crossHatch: true }), 12000, 500, 800).settings, '$120, $121');
+  // More than the box takes: the most it does, and the speed that reaches.
+  const far = T.overscanAdvice(T.fillSettings(), 36000, 500, 800);
+  assert.deepEqual([far.needed, far.use, far.useMm], [60, 50, 300]);
+  near(far.useStartMm / 60, Math.sqrt(2 * 500 * 300), 1e-6, 'at the most');
+  // The machine or the speed not known: nothing to say.
+  assert.equal(T.overscanAdvice(T.fillSettings(), 12000, 0, 0), null);
+  assert.equal(T.overscanAdvice(T.fillSettings(), 0, 500, 800), null);
 });
 
 test('lines run at the Scan Angle, one way or both, and cross if asked', () => {

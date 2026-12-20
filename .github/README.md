@@ -38,6 +38,18 @@ One set of settings for filled shapes, Text and engraved Test Grid squares, as i
 | Scan Angle | 0° | The direction of the lines, on the machine. |
 | Fill All Shapes at Once / Shapes Individually | All at Once | One raster across a whole pattern or text, or one a copy or letter. |
 
+Under Overscan, Fill Settings says how much this machine needs to be at the Feed Rate when it starts to burn. From a stop that takes v²/2a of travel, a being the machine's acceleration (grblHAL's `$120` for X, `$121` for Y): 200 mm/s at 500 mm/s² needs 40 mm, which is 20%. **Use** sets it. When what is set is too short, the Fill card says so.
+
+**Scanning Offset**, under Fill Settings, lines up bi-directional fill. On most machines a burn lands a little way from where it is sent, more the faster the head moves, so the lines burned on the way back miss the lines burned on the way out and the edges of a fill come out doubled. To find your machine's:
+
+1. Set the Feed Rate and Laser Power you fill at, then **Scanning Offset… › Burn Test**. It makes a small program (about 50 × 9 mm, 2 × 0.35 in) of nine numbered bars. The front half of each bar is burned with the head going one way and the back half with it going the other, and each bar tries a different offset.
+2. Run it on scrap, then open QuickLaser again. One bar came out straight, its two halves in line: tap its number.
+3. Burn the **Fine** test it offers next, round the bar you picked, and tap again. **Finest** closes in once more. If the best bar is the first or the last, the straight one may be past it: tap it, and the next test is the same again, moved along to put that bar in the middle.
+
+No measuring is needed. The offset is kept for that speed and worked out in proportion for others; test again at any other speed you fill at and QuickLaser works along the line between them, as LightBurn's Scanning Offset Adjustment table does. Each offset can also be typed, or moved a little at a time with − and +: if the back halves sit to the right of the front halves, raise it; to the left, lower it. From then on every fill (Text, the shapes, the Test Grid) has each of its lines moved by the offset for its speed, and its program's header says by how much. The offsets are the machine's: Reset to Default in Fill Settings and loading a saved program leave them alone.
+
+**Export for LightBurn…**, in the same window, saves the offsets as `QuickLaser-ScanningOffsets.lbso`, through the browser ncSender is open in. In LightBurn, open Device Settings, and under Scanning Offset Adjustment press **Import**, then turn on **Enable Scanning Offset Adjustment**. Importing replaces the table LightBurn has. A QuickLaser offset is LightBurn's Line Shift: half the gap between a line burned out and a line burned back.
+
 A filled shape's program uses `M4`, so the power follows the speed. Gaps between copies are crossed at the Feed Rate with the beam off. Overscanning takes the head a little outside the shape, so leave room at the edge of the machine's travel.
 
 ## Text

@@ -377,7 +377,9 @@ function makeQuickLaserText() {
   // lines 0.1 mm apart. overscan is a percentage of the speed; grouping is
   // 'all' (Fill All Shapes at Once) or 'shape' (Fill Shapes Individually).
   // LightBurn's third, Fill Groups Together, has nothing to group here.
-  var FILL = { lpi: 254, bidirectional: true, crossHatch: false, scanAngle: 0, overscanOn: true, overscan: 2.5, grouping: 'all' };
+  // scanOffset is the machine's, not a choice about one fill: the Scanning
+  // Offset table (scanTable, below), empty until the machine is calibrated.
+  var FILL = { lpi: 254, bidirectional: true, crossHatch: false, scanAngle: 0, overscanOn: true, overscan: 2.5, grouping: 'all', scanOffset: [] };
   // What was given, completed and kept in range.
   function fillSettings(given) {
     var f = Object.assign({}, FILL, given);
@@ -387,8 +389,66 @@ function makeQuickLaserText() {
       bidirectional: f.bidirectional !== false, crossHatch: !!f.crossHatch,
       scanAngle: within(f.scanAngle, -360, 360, 0),
       overscanOn: f.overscanOn !== false, overscan: within(f.overscan, 0, 50, FILL.overscan),
-      grouping: f.grouping === 'shape' ? 'shape' : 'all'
+      grouping: f.grouping === 'shape' ? 'shape' : 'all',
+      scanOffset: scanTable(f.scanOffset)
     };
+  }
+
+  // -------------------------- Scanning Offset --------------------------
+  // A burn lands a little way from where it is sent: the head trails what
+  // it is told (or the beam is late), by more the faster it moves. Lines
+  // burned one way and lines burned the other then miss each other by twice
+  // that, and a fill misses its outline by once. As LightBurn's Scanning
+  // Offset Adjustment: a table of speeds and how far off the burn is at
+  // each, which every line of a fill is moved by.
+  //
+  // The table: [{ feed (mm/min), mm }], slowest first. mm is how far behind
+  // where it was sent the burn lands (less than 0: ahead).
+  var SCAN_MOST = 20;   // mm: more is a mistake
+  function scanTable(given) {
+    var out = [];
+    (Array.isArray(given) ? given : []).forEach(function(e) {
+      var feed = Number(e && e.feed), mm = Number(e && e.mm);
+      if (!(feed > 0) || !isFinite(mm)) return;
+      mm = Math.max(-SCAN_MOST, Math.min(SCAN_MOST, parseFloat(mm.toFixed(4))));
+      out = out.filter(function(o) { return !scanSame(o.feed, feed); });
+      out.push({ feed: parseFloat(feed.toFixed(3)), mm: mm });
+    });
+    return out.sort(function(a, b) { return a.feed - b.feed; });
+  }
+  // The same speed, as near as a box shows one.
+  function scanSame(a, b) { return Math.abs(a - b) <= Math.max(a, b) * 0.005; }
+  // How far off the burn is at feedMm (mm/min). One speed measured: in
+  // proportion to the speed, as a delay gives. More: along the line between
+  // the two either side; slower than the slowest, in proportion to it;
+  // faster than the fastest, on along the last two.
+  function scanOffsetFor(table, feedMm) {
+    var t = scanTable(table);
+    if (!t.length || !(feedMm > 0)) return 0;
+    if (t.length === 1 || feedMm <= t[0].feed) return t[0].mm * feedMm / t[0].feed;
+    var i = 1;
+    while (i < t.length - 1 && feedMm > t[i].feed) i++;
+    var a = t[i - 1], b = t[i];
+    return a.mm + (b.mm - a.mm) * (feedMm - a.feed) / (b.feed - a.feed);
+  }
+  // The table as a LightBurn scanning offsets file (.lbso), for Device
+  // Settings > Scanning Offset Adjustment > Import. LightBurn keeps the same
+  // thing: a speed (mm/s) and a Line Shift (mm, half the gap between a line
+  // out and a line back, which is this offset). The layout is as LightBurn
+  // 2's own program reads it: JSON, a ScanOffsets list of rows named as a
+  // device's are in its preferences. StartAdjust is its Initial Offset,
+  // which moves a whole engraving and is not measured here. A row at no
+  // speed keeps what is slower than the slowest in proportion, as here.
+  function scanLightBurn(table) {
+    var rows = [{ LineShift: 0, Speed: 0, StartAdjust: 0 }].concat(scanTable(table).map(function(e) {
+      return { LineShift: parseFloat(e.mm.toFixed(4)), Speed: parseFloat((e.feed / 60).toFixed(3)), StartAdjust: 0 };
+    }));
+    return JSON.stringify({ ScanOffsets: rows }, null, 4) + '\n';
+  }
+  // The table with this speed's offset set, or (mm null) taken out.
+  function scanWith(table, feedMm, mm) {
+    var rest = scanTable(table).filter(function(e) { return !scanSame(e.feed, feedMm); });
+    return scanTable(mm == null ? rest : rest.concat([{ feed: feedMm, mm: mm }]));
   }
   var interval = function(fill) { return 25.4 / fill.lpi; };
   // Line Interval and Lines per Inch are one setting said two ways. The
@@ -398,6 +458,71 @@ function makeQuickLaserText() {
   function lpiFor(apart, imperial) { return apart > 0 ? Math.round(perInch(imperial) / apart * 100) / 100 : null; }
   // As LightBurn has it: the distance run at that share of a second's travel.
   function overscanMm(fill, feedMm) { return fill.overscanOn && feedMm > 0 ? feedMm / 60 * fill.overscan / 100 : 0; }
+
+  // --------------------- Overscan the machine needs ---------------------
+  // A line of fill starts from a stop: the head has just turned round. From
+  // a stop it takes v²/2a of travel to be at speed v, a being the machine's
+  // acceleration (grblHAL's $120 for X and $121 for Y, mm/s²). Overscan
+  // shorter than that and the burn starts, and ends, slower than the speed
+  // set.
+  //
+  // How hard the machine speeds up along a line at angle (degrees from X):
+  // each axis only has to do its share of the move. 0 when not known.
+  function accelAlong(ax, ay, angle) {
+    var rad = (angle || 0) * Math.PI / 180, shares = [[Math.abs(Math.cos(rad)), ax], [Math.abs(Math.sin(rad)), ay]];
+    var most = Infinity;
+    for (var i = 0; i < 2; i++) {
+      if (shares[i][0] < 1e-9) continue;
+      if (!(shares[i][1] > 0)) return 0;
+      most = Math.min(most, shares[i][1] / shares[i][0]);
+    }
+    return isFinite(most) ? most : 0;
+  }
+  // The slower of the ways a fill's lines run: Cross-Hatch adds the lines
+  // at right angles.
+  function fillAccel(fill, ax, ay) {
+    var along = accelAlong(ax, ay, fill.scanAngle);
+    return fill.crossHatch ? Math.min(along, accelAlong(ax, ay, fill.scanAngle + 90)) : along;
+  }
+  // The Overscan (% of speed) that has the head at feedMm (mm/min) when it
+  // starts to burn: v²/2a of travel is v/2a of a second's. Up to the box's
+  // next half. null when the speed or the acceleration isn't known.
+  function overscanNeeded(feedMm, accel) {
+    if (!(feedMm > 0) || !(accel > 0)) return null;
+    return Math.ceil(feedMm / 60 / (2 * accel) * 100 * 2 - 1e-9) / 2;
+  }
+  // How fast (mm/min) the head is going over mm from a stop, on its way to feedMm.
+  function speedAfter(mm, accel, feedMm) {
+    if (!(accel > 0) || !(mm > 0)) return 0;
+    return Math.min(feedMm, Math.sqrt(2 * accel * mm) * 60);
+  }
+  var OVERSCAN_MOST = 50;   // the most the Overscan box takes
+  // What Fill Settings says of Overscan. fill: fillSettings(). feedMm: the
+  // fastest speed filled (mm/min). ax, ay: $120 and $121. null when the
+  // speed or the machine isn't known. Otherwise:
+  //   accel     mm/s² along the lines
+  //   settings  where that came from: '$120', '$121' or '$120, $121'
+  //   needed    the Overscan (%) that reaches the speed
+  //   use       that, or the most the box takes
+  //   useMm     how far `use` runs past each end (mm)
+  //   enough    what is set now reaches the speed
+  //   startMm   how fast (mm/min) the head is going when it starts to burn now
+  //   useStartMm  the same with `use` set: under feedMm when the box can't take enough
+  function overscanAdvice(fill, feedMm, ax, ay) {
+    var accel = fillAccel(fill, ax, ay), needed = overscanNeeded(feedMm, accel);
+    if (needed == null) return null;
+    var angles = fill.crossHatch ? [fill.scanAngle, fill.scanAngle + 90] : [fill.scanAngle];
+    var along = function(part) { return angles.some(function(a) { return Math.abs(part(a * Math.PI / 180)) > 1e-9; }); };
+    var settings = [along(Math.cos) ? '$120' : '', along(Math.sin) ? '$121' : ''].filter(Boolean).join(', ');
+    var use = Math.min(needed, OVERSCAN_MOST), exact = feedMm / 60 / (2 * accel) * 100;
+    var now = fill.overscanOn ? fill.overscan : 0, useMm = feedMm / 60 * use / 100;
+    return {
+      accel: accel, settings: settings, needed: needed, use: use, useMm: useMm,
+      enough: now >= exact - 1e-9,
+      startMm: speedAfter(overscanMm(fill, feedMm), accel, feedMm),
+      useStartMm: speedAfter(useMm, accel, feedMm)
+    };
+  }
 
   // Level lines filling the contours, apart from one another. inset (half
   // the beam) keeps the burn's edge on the letter's edge. Each line is one
@@ -467,19 +592,28 @@ function makeQuickLaserText() {
   }
   // One sweep as moves: rapid to from, then through moves, each burning or
   // not. over (mm) runs the head past both ends with the beam off, so that
-  // it is up to speed when it burns.
-  function sweepRun(sweep, over) {
+  // it is up to speed when it burns. shift (mm, the Scanning Offset at this
+  // speed) sends the whole sweep that much further on the way it is going,
+  // so that the burn lands where it is drawn.
+  function sweepRun(sweep, over, shift) {
     var a = sweep[0][0], b = sweep[0][1], z = sweep[sweep.length - 1][1];
     var length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    var dx = (b.x - a.x) / length * over, dy = (b.y - a.y) / length * over;
+    var ux = (b.x - a.x) / length, uy = (b.y - a.y) / length;
+    var dx = ux * over, dy = uy * over, sx = ux * (shift || 0), sy = uy * (shift || 0);
+    var at = function(p, burn) { return { x: p.x + sx, y: p.y + sy, burn: burn }; };
     var moves = [];
-    if (over > 0) moves.push({ x: a.x, y: a.y, burn: false });
+    if (over > 0) moves.push(at(a, false));
     sweep.forEach(function(seg, i) {
-      if (i) moves.push({ x: seg[0].x, y: seg[0].y, burn: false });
-      moves.push({ x: seg[1].x, y: seg[1].y, burn: true });
+      if (i) moves.push(at(seg[0], false));
+      moves.push(at(seg[1], true));
     });
-    if (over > 0) moves.push({ x: z.x + dx, y: z.y + dy, burn: false });
-    return { from: over > 0 ? { x: a.x - dx, y: a.y - dy } : a, moves: moves };
+    if (over > 0) moves.push({ x: z.x + dx + sx, y: z.y + dy + sy, burn: false });
+    return { from: over > 0 ? { x: a.x - dx + sx, y: a.y - dy + sy } : { x: a.x + sx, y: a.y + sy }, moves: moves };
+  }
+  // "Scanning Offset: 1.2mm" for a program's header; '' with none.
+  function scanWords(shift, imperial) {
+    if (!shift) return '';
+    return 'Scanning Offset: ' + parseFloat((imperial ? shift / 25.4 : shift).toFixed(imperial ? 4 : 3)) + (imperial ? 'inch' : 'mm');
   }
   // The fill settings, in words.
   function fillWords(fill) {
@@ -598,8 +732,9 @@ function makeQuickLaserText() {
     var words = String(s.text || '').replace(/\s+/g, ' ').trim();
     if (words) out.push(comment('Text: ' + (words.length > 60 ? words.slice(0, 57) + '...' : words)));
     out.push(comment('Size: ' + num(w) + ' x ' + num(h) + unit));
-    var fill = fillSettings(s.fill), over = overscanMm(fill, s.feedRate / k);
+    var fill = fillSettings(s.fill), over = overscanMm(fill, s.feedRate / k), shift = scanOffsetFor(fill.scanOffset, s.feedRate / k);
     if (job.fill.length) out.push(comment('Fill: ' + fillWords(fill)));
+    if (job.fill.length && shift) out.push(comment(scanWords(shift, s.imperial)));
     out.push(comment('Beam Width: ' + s.beam + unit));
     out.push(comment('Feed Rate: ' + s.feedRate + unit + '/min, Laser power: S' + s.power));
     out.push(comment('Laser: needs grblHAL laser mode ($32=1), so rapids keep the beam off'));
@@ -614,7 +749,7 @@ function makeQuickLaserText() {
     for (var pass = 1; pass <= passes; pass++) {
       if (passes > 1) out.push(comment('Pass ' + pass + ' of ' + passes));
       // Engrave first, then the lines.
-      job.fill.forEach(function(sweep) { var run = sweepRun(sweep, over); through(run.from, run.moves); });
+      job.fill.forEach(function(sweep) { var run = sweepRun(sweep, over, shift); through(run.from, run.moves); });
       job.lines.forEach(function(path) { through(path[0], path.slice(1)); });
     }
     out.push('M5 ; Laser off');
@@ -629,7 +764,9 @@ function makeQuickLaserText() {
     strokeFont: strokeFont, outlineFont: outlineFont, flattenPath: flattenPath, thicken: thicken,
     paragraphsFromDelta: paragraphsFromDelta, layout: layout, unionOutline: unionOutline, hatch: hatch,
     originOffset: originOffset, build: build, gcode: gcode, comment: comment, runSeconds: runSeconds,
-    FILL: FILL, fillSettings: fillSettings, fillWords: fillWords, interval: interval, apartFor: apartFor, lpiFor: lpiFor, overscanMm: overscanMm, sweepRun: sweepRun, writer: writer
+    FILL: FILL, fillSettings: fillSettings, fillWords: fillWords, interval: interval, apartFor: apartFor, lpiFor: lpiFor, overscanMm: overscanMm, sweepRun: sweepRun, writer: writer,
+    accelAlong: accelAlong, fillAccel: fillAccel, overscanNeeded: overscanNeeded, speedAfter: speedAfter, overscanAdvice: overscanAdvice,
+    scanTable: scanTable, scanSame: scanSame, scanOffsetFor: scanOffsetFor, scanWith: scanWith, scanWords: scanWords, scanLightBurn: scanLightBurn
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = makeQuickLaserText;

@@ -78,17 +78,18 @@ function makeQuickLaserShapes(text) {
       sweeps.push.apply(sweeps, text.hatch(group, apart, 0, fill));
     });
 
-    var out = [];
+    var out = [], shift = text.scanOffsetFor(fill.scanOffset, s.feedRate / k);
     lines.slice(0, start).forEach(function(l) {
       if (/^\(Cut Direction: /.test(l)) return;   // nothing to a raster
       if (!/^\(Cut Type: /.test(l)) { out.push(l); return; }
       out.push('(Cut Type: fill)', text.comment('Fill: ' + text.fillWords(fill)));
+      if (shift) out.push(text.comment(text.scanWords(shift, s.imperial)));
     });
     out.push('M4 S' + s.power + ' ; Laser on, power follows speed');
     var write = text.writer(out, num, s.feedRate, s.power), over = text.overscanMm(fill, s.feedRate / k);
     for (var pass = 1; pass <= passes; pass++) {
       if (passes > 1) out.push(text.comment('Pass ' + pass + ' of ' + passes));
-      sweeps.forEach(function(sweep) { var run = text.sweepRun(sweep, over); write(run.from, run.moves); });
+      sweeps.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift); write(run.from, run.moves); });
     }
     return out.concat(lines.slice(end)).join('\n');
   }

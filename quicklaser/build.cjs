@@ -68,12 +68,13 @@ function dialog() {
     '\n' + read('quicklaser/laser-only.js') +
     '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ', QL_ID = ' + JSON.stringify(info.id) + ';\n' +
     read('quicklaser/speed/speed-core.cjs') + read('quicklaser/speed/speed-units.js') +
-    read('quicklaser/material/laser-feeds.global.js') + read('quicklaser/laser-spindle.js') +
+    read('quicklaser/material/laser-feeds.global.js') + read('quicklaser/laser-spindle.js') + read('quicklaser/machine-accel.js') +
     read('quicklaser/power/power-core.cjs') + read('quicklaser/power/power-percent.js') +
     read('quicklaser/text/text-core.cjs') + read('quicklaser/fill/fill-card.js') +
     read('quicklaser/material/material-core.cjs') + read('quicklaser/material/material-card.js') +
     read('quicklaser/text/text-tab.js') +
     read('quicklaser/grid/grid-core.cjs') + read('quicklaser/grid/grid-tab.js') +
+    read('quicklaser/fill/scan-test.cjs') + read('quicklaser/fill/scan-offset.js') +
     read('quicklaser/fill/shape-fill.cjs') + read('quicklaser/fill/shapes.js') +
     read('quicklaser/sidebar.js') + read('quicklaser/launch.js'), 'init() call');
   // When the page's scripts began, for launch.js to time the opening from.

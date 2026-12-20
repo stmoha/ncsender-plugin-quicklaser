@@ -37,3 +37,46 @@
   .ql-radio { display: flex; align-items: center; gap: 10px; cursor: pointer; }
   .ql-radio input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent, #4a9df0); }
   .ql-actions { display: flex; justify-content: space-between; gap: 10px; }
+  /* What Overscan this machine needs: a note, and a button that sets it. */
+  .ql-fill-advice { display: flex; align-items: center; gap: 12px; margin-top: -6px; }
+  .ql-fill-advice[hidden] { display: none; }
+  .ql-fill-advice p { flex: 1 1 auto; }
+  .qc-wrapper .ql-modal .ql-fill-advice button.ql-btn { flex: 0 0 auto; }
+  .qc-wrapper .ql-modal .ql-fill-advice button.ql-btn[hidden] { display: none; }
+  .qc-wrapper p.ql-fill-short { color: color-mix(in srgb, var(--color-warning, #d9a441) 70%, var(--color-text-primary)); }
+  .qc-wrapper p#ql-fill-warn { margin: 0; }
+
+  /* Scanning Offset: its button on the Fill card, and its window. */
+  .qc-wrapper p#ql-scan-summary { margin: 0; }
+  .ql-scan-dialog { width: 480px; }
+  .ql-scan-dialog h4 { margin: 4px 0 -6px; font-size: 0.95rem; }
+  #ql-scan-pick { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--color-surface-muted); }
+  #ql-scan-pick[hidden] { display: none; }
+  #ql-scan-pick h4 { margin: 0; }
+  .ql-scan-bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .qc-wrapper .ql-modal button.ql-scan-bar {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; margin: 0; padding: 0; min-width: 0;
+    border: 1px solid color-mix(in srgb, var(--color-text-primary) 16%, transparent); border-radius: 8px;
+    background: var(--color-surface); color: var(--color-text-primary); font: inherit; line-height: 1; cursor: pointer;
+  }
+  .qc-wrapper .ql-modal button.ql-scan-bar b { font-size: 1.05rem; }
+  .qc-wrapper .ql-modal button.ql-scan-bar span { font-size: 0.68rem; opacity: 0.75; }
+  .qc-wrapper .ql-modal button.ql-scan-bar.ql-scan-picked { background: var(--color-accent, #4a9df0); border-color: transparent; color: #fff; }
+  .qc-wrapper .ql-modal #ql-scan-pick button#ql-scan-forget { align-self: flex-start; height: 34px; }
+  #ql-scan-rows { display: flex; flex-direction: column; gap: 8px; }
+  #ql-scan-rows:empty { display: none; }
+  .ql-scan-row { display: flex; align-items: center; gap: 6px; }
+  .ql-scan-row .ql-scan-at { flex: 1 1 auto; }
+  .ql-scan-row input.qc-input { width: 84px; text-align: center; }
+  .qc-wrapper .ql-modal .ql-scan-row button.ql-btn { height: 36px; padding: 0 12px; }
+  .qc-wrapper .ql-modal .ql-scan-row button.ql-scan-step { width: 36px; padding: 0; font-size: 1.1rem; }
+  .ql-scan-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .ql-scan-export[hidden] { display: none; }
+  .qc-wrapper .ql-modal .ql-scan-export button.ql-btn { flex: 0 0 auto; height: 36px; }
+  .qc-wrapper .ql-scan-export p { margin: 0; }
+  .ql-scan-how { display: flex; align-items: center; gap: 12px; }
+  .ql-scan-picture { flex: 0 0 auto; }
+  .ql-scan-picture rect { fill: color-mix(in srgb, var(--color-text-primary) 45%, transparent); }
+  .ql-scan-picture text { fill: color-mix(in srgb, var(--color-text-primary) 60%, transparent); font-size: 9px; text-anchor: middle; }
+  .ql-scan-picture rect.ql-scan-yes, .ql-scan-picture text.ql-scan-yes { fill: var(--color-accent, #4a9df0); }
+  .ql-scan-levels { display: flex; gap: 18px; }

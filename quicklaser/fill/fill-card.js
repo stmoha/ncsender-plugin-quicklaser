@@ -6,6 +6,9 @@
   var qlCore = makeQuickLaserText();
   var qlFill = (function() {
     var listeners = [], saveTimer = null;
+    // The machine's Scanning Offset table, which goes with every fill but
+    // is not one of these settings: scan-offset.js keeps it.
+    var scanTable = function() { return []; };
 
     // --------------------------------- Markup ---------------------------------
     var card = document.createElement('div');
@@ -14,7 +17,8 @@
     card.innerHTML =
       '<h4 class="qc-header-card-title">Fill</h4>' +
       '<button type="button" class="ql-btn" id="ql-fill-open">Fill Settings&hellip;</button>' +
-      '<p class="qc-mode-hint" id="ql-fill-summary"></p>';
+      '<p class="qc-mode-hint" id="ql-fill-summary"></p>' +
+      '<p class="qc-mode-hint ql-fill-short" id="ql-fill-warn" hidden></p>';
     $('qc-common-cards').appendChild(card);
 
     var toggle = function(id, label, title) {
@@ -42,9 +46,12 @@
         toggle('cross', 'Cross-Hatch', 'Fills a second time, at right angles to the first.') +
         toggle('overon', 'Overscanning', 'Runs the head past both ends of every line with the beam off, so it is at full speed when it burns.') +
         '<div class="qc-row-2">' +
-          number('over', 'Overscan (% of speed)', 'min="0" max="50" step="0.5"', 'Distance to overscan, as a percentage of speed.') +
+          number('over', 'Overscan (% of speed)', 'min="0" max="50" step="0.5"', 'Distance to overscan, as a percentage of speed. Under it: how much this machine needs to be at the speed set, from its acceleration.') +
           number('angle', 'Scan Angle (&deg;)', 'min="-360" max="360" step="1"', 'The direction of the lines: 0 runs along X.') +
         '</div>' +
+        // What this machine needs, from its acceleration: advise().
+        '<div class="ql-fill-advice" id="ql-fill-advice" hidden><p class="qc-mode-hint" id="ql-fill-over-note"></p>' +
+          '<button type="button" class="ql-btn" id="ql-fill-over-use"></button></div>' +
         '<div class="ql-radios" role="radiogroup" aria-label="What is filled together">' +
           choice('all', 'Fill All Shapes at Once') + choice('shape', 'Fill Shapes Individually') +
         '</div>' +
@@ -63,7 +70,8 @@
       radios().forEach(function(r) { if (r.checked) grouping = r.value; });
       return qlCore.fillSettings({
         lpi: field('lpi').value, bidirectional: field('bidi').checked, crossHatch: field('cross').checked,
-        overscanOn: field('overon').checked, overscan: field('over').value, scanAngle: field('angle').value, grouping: grouping
+        overscanOn: field('overon').checked, overscan: field('over').value, scanAngle: field('angle').value, grouping: grouping,
+        scanOffset: scanTable()
       });
     }
     function summary() {
@@ -71,6 +79,42 @@
       var apart = qlCore.apartFor(f.lpi, state.isImperial) + (state.isImperial ? ' in' : ' mm');
       field('summary').textContent = f.lpi + ' LPI (' + apart + ' apart) · ' + qlCore.fillWords(f).replace(/^\d+(\.\d+)? LPI, /, '');
       field('over').disabled = !f.overscanOn;
+      advise();
+    }
+    // ------------------------ Overscan this machine needs ------------------------
+    // The fastest speed that is filled on the tab shown (mm/min): the Test
+    // Grid's front row, or the Laser card's Feed Rate.
+    function fastest() {
+      var ids = state.currentTab === 'testgrid' ? ['qlg-ffrom', 'qlg-fto'] : ['qc-laser-feed'];
+      return ids.reduce(function(most, id) { return $(id) ? Math.max(most, feedMm(id) || 0) : most; }, 0);
+    }
+    function speedWords(mm) { return qlSpeed.shownProgram(mm / (state.isImperial ? 25.4 : 1)) + ' ' + qlSpeed.id(); }
+    function lengthWords(mm) { return state.isImperial ? parseFloat((mm / 25.4).toFixed(2)) + ' in' : parseFloat(mm.toFixed(1)) + ' mm'; }
+    // Under the Overscan box: whether what is set has the head at speed when
+    // it burns, what would, and a button that sets it. On the card, only
+    // when it is too short. Nothing until the machine has said how hard it
+    // speeds up (machine-accel.js), or while there is no speed.
+    function advise() {
+      var machine = qlAccel.get(), feed = fastest(), f = get();
+      var advice = machine ? qlCore.overscanAdvice(f, feed, machine.x, machine.y) : null;
+      var short = !!advice && !advice.enough;
+      field('advice').hidden = !advice;
+      field('warn').hidden = !short;
+      if (!advice) return;
+      var speed = speedWords(feed);
+      var needs = 'This machine needs ' + advice.needed + '% (' + lengthWords(feed / 60 * advice.needed / 100) + '), speeding up at ' +
+        Math.round(advice.accel) + ' mm/s\u00b2 (' + advice.settings + ').';
+      var says = !short ? 'Enough to be at ' + speed + ' when it burns. ' + needs
+        : !f.overscanOn || !f.overscan ? 'Off: every line starts to burn from a stop. ' + needs
+        : 'Too short for ' + speed + ': the head is at ' + speedWords(advice.startMm) + ' when it starts to burn. ' + needs;
+      if (advice.needed > advice.use) says += ' The box takes ' + advice.use + '% at most: the head is then at ' + speedWords(advice.useStartMm) + '.';
+      field('over-note').textContent = says;
+      field('over-note').classList.toggle('ql-fill-short', short);
+      var use = field('over-use'), set = f.overscanOn && f.overscan === advice.use;
+      use.hidden = !short || set;
+      use.textContent = 'Use ' + advice.use + '%';
+      use.setAttribute('data-use', advice.use);
+      field('warn').textContent = 'Overscan is too short for ' + speed + ': see Fill Settings.';
     }
     // Line Interval, in the machine's units, from Lines per Inch.
     function showInterval() {
@@ -108,7 +152,12 @@
     }
     function save() {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(function() { if (rootAlive()) persistSettings({ fill: get() }); }, 800);
+      saveTimer = setTimeout(function() {
+        if (!rootAlive()) return;
+        var fill = get();
+        delete fill.scanOffset;   // the machine's, kept by itself
+        persistSettings({ fill: fill });
+      }, 800);
     }
     function changed() {
       summary();
@@ -116,6 +165,17 @@
       listeners.forEach(function(f) { f(); });
       updateRunNote();   // a filled shape's time
     }
+    field('over-use').addEventListener('click', function() {
+      field('overon').checked = true;
+      field('over').value = this.getAttribute('data-use');
+      changed();
+    });
+    // A speed typed, a tab picked, the speed's unit changed: all end in the
+    // run note. And once the machine has answered.
+    ROOT.addEventListener('input', function(e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-unit') === 'feed') advise(); });
+    var qcRunNote = updateRunNote;
+    updateRunNote = function() { if (rootAlive()) advise(); return qcRunNote.apply(this, arguments); };
+    qlAccel.then(function() { if (rootAlive()) advise(); });
     [card, modal].forEach(function(part) {
       ['input', 'change'].forEach(function(ev) { part.addEventListener(ev, function(e) { link(e); changed(); }); });
     });
@@ -182,5 +242,5 @@
     };
     set(qlCore.FILL);
 
-    return { get: get, set: set, onChange: function(f) { listeners.push(f); } };
+    return { get: get, set: set, onChange: function(f) { listeners.push(f); }, scanSource: function(f) { scanTable = f; } };
   })();
