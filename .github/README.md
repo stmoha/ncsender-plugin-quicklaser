@@ -46,6 +46,14 @@ Under Overscan, Fill Settings says how much this machine needs to be at the Feed
 2. Run it on scrap, then open QuickLaser again. One bar came out straight, its two halves in line: tap its number.
 3. Burn the **Fine** test it offers next, round the bar you picked, and tap again. **Finest** closes in once more. If the best bar is the first or the last, the straight one may be past it: tap it, and the next test is the same again, moved along to put that bar in the middle.
 
+<img src="../quicklaser/docs/alignment-test.webp" width="560" alt="Three alignment tests burned on plywood above a ruler, each a row of nine numbered bars. In the bottom row the two halves of most bars are far apart and bar 8 is straight; in the middle row the steps are small; in the top row every bar is nearly straight.">
+
+Three tests at 200 mm/s on one machine, burned from the bottom up. **Wide** (bottom): bar 8 is the straight one. **Fine** (middle), round bar 8: the steps are a quarter the size. **Finest** (top): a quarter the size again, which is about as fine as wood shows.
+
+<img src="../quicklaser/docs/scanning-offset.png" width="380" alt="The Scanning Offset window after the Wide test: nine numbered buttons under Which bar is straight?, with 8 picked; the offset it set, 1.2 mm at 200 mm/s, with minus and plus buttons; Export for LightBurn; and Burn Fine Test at 200 mm/s.">
+
+The window after that Wide test, with bar 8 tapped: 1.2 mm is set for 200 mm/s, and the Fine test is ready to burn.
+
 No measuring is needed. The offset is kept for that speed and worked out in proportion for others; test again at any other speed you fill at and QuickLaser works along the line between them, as LightBurn's Scanning Offset Adjustment table does. Each offset can also be typed, or moved a little at a time with − and +: if the back halves sit to the right of the front halves, raise it; to the left, lower it. From then on every fill (Text, the shapes, the Test Grid) has each of its lines moved by the offset for its speed, and its program's header says by how much. The offsets are the machine's: Reset to Default in Fill Settings and loading a saved program leave them alone.
 
 **Export for LightBurn…**, in the same window, saves the offsets as `QuickLaser-ScanningOffsets.lbso`, through the browser ncSender is open in. In LightBurn, open Device Settings, and under Scanning Offset Adjustment press **Import**, then turn on **Enable Scanning Offset Adjustment**. Importing replaces the table LightBurn has. A QuickLaser offset is LightBurn's Line Shift: half the gap between a line burned out and a line burned back.
