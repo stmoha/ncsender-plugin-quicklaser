@@ -7,9 +7,10 @@
   // QuickCut reads a speed box as the machine's units a minute. Its readers
   // are stood in for here, each only for a speed box and only while another
   // unit is chosen, so that with the machine's own unit all is QuickCut's.
+  // The button and the sums are ncsender-unit-switch's (units/unit-switch.global.js).
   // Put into the dialog by quicklaser/build.cjs before the rest of QuickLaser.
   var qlSpeed = (function() {
-    var core = makeQuickLaserSpeed(), chosen = (initialConfig && initialConfig.speedUnit) || '', listeners = [];
+    var lib = NcUnitSwitch, core = lib.speed, chosen = (initialConfig && initialConfig.speedUnit) || '', listeners = [];
     function id() { return core.unitOf(chosen, state.isImperial).id; }
     function own() { return id() === core.ownId(state.isImperial); }
     function isSpeed(el) { return !!el && !!el.getAttribute && el.getAttribute('data-unit') === 'feed'; }
@@ -82,30 +83,15 @@
     }, true);
 
     // ------------------------------ Labels ------------------------------
-    // What a click will do, said on the button: its tip, and for a screen reader.
-    function tip() {
-      return 'Speeds are in ' + id() + '. Click to change every speed in QuickLaser to ' + core.next(id(), state.isImperial) +
-        ' (then ' + core.UNITS.map(function(u) { return u.id; }).filter(function(u) { return u !== id() && u !== core.next(id(), state.isImperial); }).join(', ') +
-        '). The numbers are converted, and the program stays the same.';
-    }
-    // Two arrows, one each way: this swaps something.
-    var ICON = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h11M10 2.5l3 3-3 3M14 10.5H3M6 7.5l-3 3 3 3"/></svg>';
-    function button() { return '<button type="button" class="ql-speed-unit" title="' + tip() + '" aria-label="' + tip() + '"><span>' + id() + '</span>' + ICON + '</button>'; }
+    // What a click will do is said on the button: its tip, and for a screen reader.
+    function opts() { return { unit: id(), kind: 'speed', tip: lib.tip(core.UNITS, id(), 'All speeds in QuickLaser') }; }
+    function button() { return lib.button(opts()); }
     // A box's label: its name, and the unit as a button.
-    function label(el, name) {
-      if (el.querySelector('.ql-speed-unit') && el.dataset.qlName === name) return;
-      el.dataset.qlName = name;
-      el.textContent = name + ' ';
-      el.insertAdjacentHTML('beforeend', button());
-    }
+    function label(el, name) { lib.label(el, name, opts()); }
     function relabel() {
       var feed = ROOT.querySelector('label[for="qc-laser-feed"]');
       if (feed) label(feed, 'Feed Rate');
-      [].forEach.call(ROOT.querySelectorAll('.ql-speed-unit'), function(b) {
-        b.firstChild.textContent = id();
-        b.title = tip();
-        b.setAttribute('aria-label', tip());
-      });
+      lib.relabel(ROOT, opts());
     }
     // QuickCut writes "Feed Rate (mm/min)" there whenever it sets up the card.
     var qcLaserMode = applyLaserMode;
@@ -142,11 +128,8 @@
       listeners.forEach(function(fn) { fn(id()); });
       persistSettings({ speedUnit: id() });
     }
-    ROOT.addEventListener('click', function(evt) {
-      var b = evt.target.closest && evt.target.closest('.ql-speed-unit');
-      if (!b) return;
-      evt.preventDefault();
-      set(core.next(id(), state.isImperial));
+    lib.onTap(ROOT, function(kind) {
+      if (kind === 'speed') set(core.next(id(), state.isImperial));
     });
 
     // A box nothing has written yet holds the page's own starting number, in

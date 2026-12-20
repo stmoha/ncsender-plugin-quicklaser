@@ -50,16 +50,40 @@
   .qlt-editor .ql-editor [data-look="outline"] { -webkit-text-stroke: 1px currentColor; -webkit-text-fill-color: transparent; }
   .qc-content .qlt-panel p.qc-mode-hint { margin: 0; }
 
-  .qlt-stage { display: flex; gap: 16px; align-items: stretch; }
+  .qlt-stage { display: flex; align-items: stretch; }
   .qlt-origin-label { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); text-align: center; margin-bottom: 6px; }
-  .qlt-place { display: flex; flex-direction: column; gap: 8px; width: 150px; flex: 0 0 auto; }
+  /* Position: the picker and the two offsets in a row, under the preview. */
+  .qlt-place { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .qlt-place > div:first-child { display: flex; align-items: center; gap: 12px; }
+  .qlt-place > div:first-child > .qlt-origin-label { margin: 0; }
+  .qlt-place > .qc-field { flex: 1 1 130px; max-width: 220px; min-width: 0; }
   .qlt-origin { display: grid; grid-template-columns: repeat(3, 28px); gap: 6px; justify-content: center; }
   .qc-content .qlt-panel .qlt-origin button {
     width: 28px; height: 28px; min-width: 0; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
     border: 2px solid color-mix(in srgb, var(--color-text-primary) 35%, transparent); background: var(--color-surface);
   }
   .qc-content .qlt-panel .qlt-origin button[aria-pressed="true"] { background: var(--color-accent, #4a9df0); border-color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 45%, transparent); }
-  svg.qlt-preview { flex: 1 1 auto; min-width: 0; height: 268px; align-self: flex-start; width: 100%; border-radius: 8px; background: #d9c39a; }
+  /* The preview takes the height its tab has left over, and never less than
+     its tab's least. Its own size is left out of the sum (contain), or it
+     could never get smaller again. */
+  .qlt-stack:has(> .qlt-preview-card) { align-self: stretch; flex: 1 0 auto; }
+  .qlt-preview-card, .qlt-preview-card > .qlt-stage { flex: 1 0 auto; }
+  /* Room for the note under it before there is one, so the preview keeps its size. */
+  .qc-content .qlt-panel .qlt-preview-card > p.qc-mode-hint { min-height: 1.5em; }
+  svg.qlt-preview { flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--qlt-preview-min, 268px); align-self: stretch; contain: size; width: 100%; border-radius: 8px; background: #d9c39a; }
+  /* With room beside the form, the preview stands there instead: as tall as
+     the tab, and staying put while the cards beside it scroll. The cards take
+     the rows from the top (their gaps are margins, so the rows left empty
+     take no room) and the last row takes what is over. */
+  @container (min-width: 1250px) {
+    .qlt-stack:has(> .qlt-preview-card) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(12, auto) 1fr; gap: 0 12px; align-items: start; }
+    .qlt-stack:has(> .qlt-preview-card) > :not(.qlt-preview-card) { grid-column: 1; }
+    .qlt-stack:has(> .qlt-preview-card) > :not(.qlt-preview-card) ~ :not(.qlt-preview-card) { margin-top: 12px; }
+    .qlt-stack > .qlt-preview-card { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 0; height: 100cqh; }
+    /* Position goes under the other cards, and the preview has its whole side. */
+    .qlt-stack > .qlt-place-card { order: 1; }
+    svg.qlt-preview { min-height: 200px; }
+  }
   .qlt-preview path, .qlt-preview rect, .qlt-preview circle { fill: none; }
   .qlt-preview .qlt-filled { fill: #7a2418; }
   .qlt-preview .qlt-lines { stroke: #c2261a; stroke-linecap: round; stroke-linejoin: round; }
@@ -77,4 +101,3 @@
   .qlt-preview .qlt-dim { stroke: #2a1d0f; stroke-width: 1; vector-effect: non-scaling-stroke; }
   .qlt-preview .qlt-dim-text { fill: #1d140b; font-weight: 700; font-family: system-ui, sans-serif; paint-order: stroke; stroke: rgba(255, 255, 255, 0.75); stroke-width: 0.25em; stroke-linejoin: round; }
   .qc-content .qlt-panel p.qlt-bad { color: var(--color-danger, #e74c3c); font-weight: 600; }
-  @media (max-width: 640px) { .qlt-stage { flex-direction: column; } .qlt-place { width: auto; } }

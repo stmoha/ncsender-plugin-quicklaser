@@ -11,10 +11,14 @@ It works like LightBurn: the program **never moves Z**, so wherever Z is when yo
 - **Shapes:** Rectangle, Circle, Triangle, Ellipse, Polygon, Star, Slot, Arc Slot, Trapezoid, Arch and Pointed Arch, with patterns.
 - **Cutter:** a straight parting cut to an exact size.
 - **Text:** formatted text to engrave, outline or write with single strokes. See below.
+- **Artwork:** a drawing from an SVG file, each colour in it filled, followed as a line or cut. See below.
+- **Ruler:** rulers, tapes and drawing scales, with a scale of its own on each edge. See below.
+- **Grid:** graph paper burned onto the material: square, with heavier lines, isometric or dots. See below.
 - **Test Grid:** squares at stepped speeds and powers, to find the settings for a material. See below.
 - **Laser Power (%)** is a percent of the laser's full power, as is every power in QuickLaser: the Test Grid's, Material Settings', the labels burned on a test card. What S that is in the program is said in one place, under the box: 100% is the laser's own max S. On a machine with a router and a laser that is not `$30` (the router's top speed) but the laser spindle's: the spindle named in ncSender Pro's **Laser Settings**, and `$730` if it is grblHAL's PWM2. Where the machine doesn't say, S1000 is taken and the line says so. Saved settings and programs keep the S.
 - **Material Settings** gives a best guess at power, speed and passes for a material, its thickness and the laser's optical power, for a cut, a scored line or a fill; **Use** puts one in the Laser card. The numbers are ncsender-laser-feeds', worked out from laser makers' charts and not tested on your laser: try them on scrap, or burn a Test Grid around them. **Fastest Line** and **Fastest Fill** there are the speeds a guess is held to, with the power turned down to give the same burn: they start at 3000 and 6000 mm/min, which suit a heavy gantry, and a machine that draws cleanly faster does the same job in less time with them raised (a Test Grid shows where lines start to wobble). Neither goes over the machine's max feed.
 - **Feed Rate** is the speed of every cut. The unit beside it, and beside every other speed in QuickLaser, is a button: tap it to go through in/min, in/s, mm/s and mm/min, whatever units the machine uses. Every speed changes with it, typed or shown, and the choice is kept. A speed can also be typed with its own unit (`20mm/s`, `100ipm`). The program is the same either way: its `F` is its own units a minute.
+- **Lengths** have the same button, between inches and mm, on the Text, Artwork, Ruler, Grid and Test Grid tabs and for the laser's own lengths. Each tab keeps its own unit, so a metric ruler is set up in mm on a machine that runs in inches; **Beam Width**, Fill's Line Interval, the material's Thickness and the Scanning Offset share one. The numbers are converted, the choice is kept, and the program stays in the machine's units. The shapes keep the machine's units. A length typed with its own unit (`150mm`, `1/4"`) is read as that anywhere.
 - **Passes** cuts the whole shape that many times at the same focus.
 - **Beam Width** is the width of the cut. Outside cuts run half a beam outside the shape and Inside cuts half a beam inside, so the size you type is the finished size.
 - **Fill** engraves inside a shape, in place of QuickCut's Pocket. See below.
@@ -31,7 +35,7 @@ One set of settings for filled shapes, Text and engraved Test Grid squares, as i
 
 | Setting | Starts | What it does |
 | --- | --- | --- |
-| Line Interval / Lines per Inch | 0.1 mm / 254 | How close the lines run, said two ways: set either. The interval is in the machine's units, and takes others if written (`0.1mm`). |
+| Line Interval / Lines per Inch | 0.1 mm / 254 | How close the lines run, said two ways: set either. The unit beside the interval is a button (inches or mm, shared with Beam Width), and it takes others if written (`0.1mm`). |
 | Bi-directional Fill | on | Burns on the way back too. |
 | Cross-Hatch | off | Fills a second time at right angles. |
 | Overscanning | on, 2.5% | Runs past each end of a line with the beam off; the distance is that share of a second's travel. |
@@ -72,6 +76,48 @@ Type in the box and format it as in a word processor. Select words to give them 
 - **Load** brings the text back from a saved program.
 
 The built-in fonts cover English and Western European characters. Outlines are traced with the middle of the beam on the letter's edge; fills stay inside it.
+
+## Artwork
+
+**Choose File** opens a drawing, or drop one on the tab. It reads **SVG**: paths, rectangles, circles, ellipses, lines, polylines and polygons, with their transforms, groups, `<use>` copies and colours given as attributes, styles or a style sheet's classes (as Illustrator writes them).
+
+- **Layers:** the shapes are sorted by colour: the colour a shape is filled with, or of its line when it isn't filled. Each layer is one of **Fill** (engrave what is inside the outlines, with the Fill settings above; holes stay open), **Line** (follow the lines with `M4`, for marking), **Cut** (follow them with `M3` at constant power, for cutting through) or **Off**, with its own **Power**, **Speed** and **Passes**. A colour keeps its settings for the next drawing that has it.
+- **Order:** fills are burned first, then lines, then cuts. A cut takes what is inside an outline before the outline, so nothing is cut on a piece that has already dropped, and follows each line all its passes before the next.
+- **Width** and **Height** scale the whole drawing together, and **File Size** goes back to the size the file gives it. A file that states its size in mm or inches is that size; otherwise Illustrator's files are read at 72 units to the inch and others at 96. Also an angle, **Mirror**, the point at X0 Y0 and offsets.
+- **Material Settings'** Use sets a cut's guess on the layers set to Cut, a scored line's on those set to Line, and a fill's on those set to Fill.
+- Each filled layer has the machine's Scanning Offset for its own speed.
+- Text in a drawing has to be turned into outlines (paths) in the program that drew it, and pictures inside a drawing are left out; the note under the preview says when something was.
+- The drawing stays while ncSender's page is open, so the dialog can be opened again to change a setting. Only its settings are saved, with the file's name: **Load** brings them back for that file once it is chosen again.
+
+## Ruler
+
+Burns a ruler: ticks and numbers along the front edge, the back edge or both.
+
+- **Scale**, one for each edge, so one can be in inches and the other metric:
+  - **Inches** in halves down to 64ths, or in tenths; **Centimetres** and **Millimetres**.
+  - **Architect:** 3/32, 1/8, 3/16, 1/4, 3/8, 1/2, 3/4, 1, 1-1/2 and 3 inches to the foot, counted in feet and divided into inches.
+  - **Engineer:** 10, 20, 30, 40, 50 and 60 feet to the inch.
+  - **Metric scale:** 1:1, 1:2, 1:5, 1:10, 1:20, 1:25, 1:50, 1:100, 1:200, 1:250, 1:500 and 1:1000, counted in metres (millimetres to 1:10).
+- **Smallest Division** is the finest tick. Auto takes the finest that stay at least 0.75 mm (0.03 in) apart. Ticks are longer the more they count; the longest have the numbers, as often as there is room for them.
+- **From Left** or **From Right** says which end is zero. **End Margin** is the gap from each end of the ruler to where the scales start and stop: 0 puts zero on the very end.
+- **Numbers**, **Fractions** (1/2, 1/4, 3/8 under their ticks, on a scale in inches) and **Scale Name** can each be left out. **Title** is burned along the middle.
+- **Font** is any of the Text tab's, your own added fonts included, from the same menu that shows each name in its font: a single-line font is one stroke of the beam, the others are filled in with the Fill settings. **Number Height** sets its size.
+- **Tick Length** is the longest tick. **Tick Width** 0 draws each tick with one stroke; wider ticks are strokes side by side.
+- **Outline** can **Etch** the ruler's edge or **Cut Out** the ruler, last, with its own power, speed and passes, and a **Corner Radius**. With None only the marks are burned, for a piece that is already cut.
+
+Every scale is divided along its whole length. A triangular scale's open divisions (one divided unit before zero) and the black and white bars of a map scale are not made.
+
+## Grid
+
+Burns graph paper onto the material.
+
+- **Single:** every line the same. **Double:** every so many lines heavier, as on cross-section paper, at their own **Heavier Power**. **Isometric:** lines upright and at 30° each way. **Dots:** a dot where the lines would cross.
+- **Paper** sets the Spacing and the heavier lines of the papers as sold: 4, 5, 8 and 10 squares to the inch with the inch heavier, and 1 mm and 5 mm with the centimetre heavier.
+- **Width** and **Height** are how big the grid may be: it stops at the last whole square.
+- **Numbers** along the front and left edges, or all four, count the squares or give the distance in inches, millimetres or centimetres. They are thinned where they would touch.
+- **Card Edge** can **Etch** a line round the grid, or **Cut Out** the card with a margin, last.
+
+The lines use the Laser card's power, speed and passes. Each line is followed once, one way and the next one back.
 
 ## Test Grid
 
@@ -115,11 +161,14 @@ The script never pushes. The tests fail when QuickCut adds a tab, shape or gener
 | `quicklaser/laser-only.js`, `.css` | What makes it laser-only: the laser is always on and bit-only parts are hidden. |
 | `quicklaser/text/` | The Text tab: `text-core.cjs` turns text into paths and a program, `text-tab.js` is the screen. |
 | `quicklaser/grid/` | The Test Grid tab, split the same way. |
+| `quicklaser/ruler/` | The Ruler and Grid tabs: `ruler-core.cjs` has the scales, lays out ticks, numbers and grids, and writes the program; `ruler-tab.js` builds both tabs from one description each. A scale is added to its `SCALES`, a paper to its `PAPERS`. |
+| `quicklaser/art/` | The Artwork tab, split the same way: `art-core.cjs` reads a file into layers of paths and writes the program. A reader for another kind of file is added to its `READERS`. |
 | `quicklaser/fill/` | The Fill settings, and the shapes' Fill, made from QuickCut's inside cut. |
 | `quicklaser/material/` | Material Settings: `material-core.cjs` asks the library, `material-card.js` is the screen. `laser-feeds.global.js` is a copy of ncsender-laser-feeds, a library of its own kept beside this repository; `node quicklaser/sync-laser-feeds.cjs` copies a new version in. |
 | `quicklaser/laser-spindle.js` | The laser's max S, from the spindle the library finds. |
 | `quicklaser/power/` | Power as a percent of that: `power-core.cjs` converts, `power-percent.js` puts a percent box in front of QuickCut's S box, which stays as what the program is made from. |
-| `quicklaser/speed/` | The speed units: `speed-core.cjs` converts, `speed-units.js` stands in for QuickCut's readers of a speed box while another unit than the machine's is chosen. |
+| `quicklaser/speed/` | The speed units: `speed-units.js` stands in for QuickCut's readers of a speed box while another unit than the machine's is chosen. |
+| `quicklaser/units/` | The unit buttons. `unit-switch.global.js` is a copy of ncsender-unit-switch (the button, and the sums for speeds and lengths), a library of its own kept beside this repository; `node quicklaser/sync-unit-switch.cjs` copies a new version in. `length-units.js` gives each of QuickLaser's tabs, and the laser's own lengths, a unit of their own. |
 | `quicklaser/fonts/`, `vendor/` | The fonts and the two libraries these tabs load, each with its licence. |
 | `quicklaser/sidebar.js` | One flat sidebar, made from QuickCut's in the built page. |
 | `quicklaser/build.cjs` | Puts it all together in `quicklaser/dist/`, as a folder and a zip. |

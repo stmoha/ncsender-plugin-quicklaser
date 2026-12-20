@@ -41,7 +41,7 @@ test('the built dialog carries the library, then Fill, then Material Settings', 
 
 test('what the card uses of QuickCut is still there', () => {
   const html = read('config.html'), card = read('quicklaser/material/material-card.js');
-  for (const name of ['hydrateSavedSettings', 'persistSettings', 'writeFeed', 'feedMm', 'feedToDisplay', 'roundDisplay', 'mmToDisplay', 'displayToMm', 'rootAlive']) {
+  for (const name of ['hydrateSavedSettings', 'persistSettings', 'writeFeed', 'feedMm', 'feedToDisplay', 'displayToMm', 'rootAlive']) {
     assert.ok(card.includes(name), 'the card no longer uses ' + name + ': take it out of this list');
     assert.match(html, new RegExp('\\n  function ' + name + '\\('), name);
   }

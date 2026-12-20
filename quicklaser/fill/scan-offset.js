@@ -17,17 +17,23 @@
 
     // --------------------------------- Words ---------------------------------
     function speedWords(mm) { return qlSpeed.shownProgram(mm / (state.isImperial ? 25.4 : 1)) + ' ' + qlSpeed.id(); }
-    var unit = function() { return state.isImperial ? 'in' : 'mm'; };
-    // An offset as its box shows it, in the machine's units.
-    function shown(mm) { return state.isImperial ? parseFloat((mm / 25.4).toFixed(4)) : parseFloat(mm.toFixed(3)); }
+    // Offsets are among the laser's own lengths, in the unit picked for them (units/length-units.js).
+    var unit = function() { return qlLength.id('laser'); };
+    // An offset as its box shows it.
+    function shown(mm) { return qlLength.shown('laser', mm); }
     function lengthWords(mm) { return shown(mm) + ' ' + unit(); }
     // What - and + move an offset by (mm).
-    function nudge() { return state.isImperial ? 0.0005 * 25.4 : 0.01; }
+    function nudge() { return qlLength.inches('laser') ? 0.0005 * 25.4 : 0.01; }
     function esc(s) { return String(s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
     // The speed and power a fill on the tab shown would be burned at: the
-    // Test Grid's fastest and strongest, or the Laser card's.
+    // Test Grid's fastest and strongest, Artwork's fastest filled layer, or
+    // the Laser card's.
     function now() {
+      if (state.currentTab === 'art' && typeof qlArt !== 'undefined' && qlArt) {
+        var fastest = qlArt.fills()[0];
+        return { feed: fastest ? fastest.feed : 0, power: fastest ? fastest.power : 0 };
+      }
       if (state.currentTab === 'testgrid' && $('qlg-fto')) {
         var s = ['qlg-pfrom', 'qlg-pto'].map(function(id) { var v = qlPower.read($(id)); return isFinite(v) ? v : 0; });
         return { feed: Math.max(feedMm('qlg-ffrom') || 0, feedMm('qlg-fto') || 0), power: Math.max(s[0], s[1]) };
@@ -184,7 +190,7 @@
         await keep();
         // The Laser card's speed and power are kept too, as Generate keeps
         // them: the finer test, after this one is answered, is at the same.
-        if (state.currentTab !== 'testgrid') await persistSettings({ common: { laserFeed: feedMm('qc-laser-feed'), laserPower: common.spindleRpm } });
+        if (state.currentTab !== 'testgrid' && state.currentTab !== 'art') await persistSettings({ common: { laserFeed: feedMm('qc-laser-feed'), laserPower: common.spindleRpm } });
         setTimeout(function() { window.postMessage({ type: 'close-plugin-dialog' }, '*'); }, 100);
       })().catch(function(err) { alert('QuickLaser couldn\u2019t make the test: ' + err.message); })
         .then(function() { busy = false; if (rootAlive()) show(); });
@@ -234,12 +240,12 @@
       else if (hit('#ql-scan-burn')) burn();
       else if (hit('#ql-scan-done')) close();
     });
-    // An offset typed: a number in the machine's units, or with its own (1.2mm).
+    // An offset typed: a number in the unit shown, or with its own (1.2mm).
     modal.addEventListener('change', function(e) {
       var row = e.target.closest && e.target.closest('.ql-scan-row');
       if (e.target.name === 'ql-scan-level') { chosen = e.target.value; test(); return; }
       if (!row || e.target.tagName !== 'INPUT') return;
-      var text = e.target.value, imperial = /mm|cm/i.test(text) ? false : /in|"/i.test(text) ? true : state.isImperial;
+      var text = e.target.value, imperial = /mm|cm/i.test(text) ? false : /in|"/i.test(text) ? true : qlLength.inches('laser');
       var v = parseUnitValue(text, imperial, 'length');
       if (v != null && isFinite(v)) table = qlCore.scanWith(table, Number(row.getAttribute('data-feed')), imperial ? v * 25.4 : v);
       changed();
@@ -280,5 +286,7 @@
     } catch (e) { console.warn('[QuickLaser] no Help for Scanning Offset:', e); }
     summary();
 
+    // Inches or mm for the laser's own lengths: the offsets are shown in it.
+    qlLength.onChange(function(tab) { if (tab === 'laser') show(); });
     return { table: function() { return table; }, pending: function() { return pending; }, core: core };
   })();

@@ -76,20 +76,22 @@
     }
     function summary() {
       var f = get();
-      var apart = qlCore.apartFor(f.lpi, state.isImperial) + (state.isImperial ? ' in' : ' mm');
+      var apart = qlCore.apartFor(f.lpi, qlLength.inches('laser')) + qlLength.unit('laser');
       field('summary').textContent = f.lpi + ' LPI (' + apart + ' apart) · ' + qlCore.fillWords(f).replace(/^\d+(\.\d+)? LPI, /, '');
       field('over').disabled = !f.overscanOn;
       advise();
     }
     // ------------------------ Overscan this machine needs ------------------------
     // The fastest speed that is filled on the tab shown (mm/min): the Test
-    // Grid's front row, or the Laser card's Feed Rate.
+    // Grid's front row, the fastest filled layer of Artwork, or the Laser
+    // card's Feed Rate.
     function fastest() {
+      if (state.currentTab === 'art' && typeof qlArt !== 'undefined' && qlArt) return (qlArt.fills()[0] || { feed: 0 }).feed;
       var ids = state.currentTab === 'testgrid' ? ['qlg-ffrom', 'qlg-fto'] : ['qc-laser-feed'];
       return ids.reduce(function(most, id) { return $(id) ? Math.max(most, feedMm(id) || 0) : most; }, 0);
     }
     function speedWords(mm) { return qlSpeed.shownProgram(mm / (state.isImperial ? 25.4 : 1)) + ' ' + qlSpeed.id(); }
-    function lengthWords(mm) { return state.isImperial ? parseFloat((mm / 25.4).toFixed(2)) + ' in' : parseFloat(mm.toFixed(1)) + ' mm'; }
+    function lengthWords(mm) { return qlLength.inches('laser') ? parseFloat((mm / 25.4).toFixed(2)) + ' in' : parseFloat(mm.toFixed(1)) + ' mm'; }
     // Under the Overscan box: whether what is set has the head at speed when
     // it burns, what would, and a button that sets it. On the card, only
     // when it is too short. Nothing until the machine has said how hard it
@@ -116,15 +118,16 @@
       use.setAttribute('data-use', advice.use);
       field('warn').textContent = 'Overscan is too short for ' + speed + ': see Fill Settings.';
     }
-    // Line Interval, in the machine's units, from Lines per Inch.
+    // Line Interval, from Lines per Inch: in the unit picked for the laser's own
+    // lengths (units/length-units.js), which its label's button changes.
     function showInterval() {
-      field('interval-label').textContent = 'Line Interval (' + (state.isImperial ? 'in' : 'mm') + ')';
-      field('interval').value = qlCore.apartFor(get().lpi, state.isImperial);
+      qlLength.label(field('interval-label'), 'Line Interval', 'laser');
+      field('interval').value = qlCore.apartFor(get().lpi, qlLength.inches('laser'));
     }
-    // What was typed, in the machine's units. Units written with it are
+    // What was typed, in the unit shown. Units written with it are
     // read in their own, so 0.1mm on an imperial machine is 254 exactly.
     function lpiTyped(text) {
-      var imperial = /mm|cm/i.test(text) ? false : /in|"/i.test(text) ? true : state.isImperial;
+      var imperial = /mm|cm/i.test(text) ? false : /in|"/i.test(text) ? true : qlLength.inches('laser');
       return qlCore.lpiFor(parseUnitValue(text, imperial, 'length'), imperial);
     }
     // Either one sets the other. On leaving, both show what will be used.
@@ -208,7 +211,8 @@
     // ------------------------------ QuickCut's hooks ------------------------------
     // QuickCut sizes its steps for a part, not for the gap between two lines.
     var qcStepOf = stepOf;
-    stepOf = function(el, imperial) {
+    stepOf = function(el) {
+      var imperial = qlLength.inches('laser');
       if (el.id === 'ql-fill-lpi') return { step: 1, min: 10, max: 1270 };
       if (el.id !== 'ql-fill-interval') return qcStepOf.apply(this, arguments);
       return { step: imperial ? 0.0005 : 0.01, min: qlCore.apartFor(1270, imperial), max: qlCore.apartFor(10, imperial) };
@@ -218,7 +222,7 @@
       if (e.target !== field('interval') || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      var s = stepOf(e.target, state.isImperial), now = parseUnitValue(e.target.value, state.isImperial, 'length') || 0;
+      var s = stepOf(e.target), now = parseUnitValue(e.target.value, qlLength.inches('laser'), 'length') || 0;
       var next = now + (e.key === 'ArrowUp' ? 1 : -1) * s.step * (e.shiftKey ? 10 : 1);
       e.target.value = parseFloat(Math.min(s.max, Math.max(s.min, next)).toFixed(4));
       e.target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -242,5 +246,7 @@
     };
     set(qlCore.FILL);
 
-    return { get: get, set: set, onChange: function(f) { listeners.push(f); }, scanSource: function(f) { scanTable = f; } };
+    // Inches or mm for the laser's own lengths: Line Interval is written from Lines per Inch again, exactly.
+    qlLength.onChange(function(tab) { if (tab === 'laser') { showInterval(); summary(); } });
+    return { get: get, set: set, refresh: summary, onChange: function(f) { listeners.push(f); }, scanSource: function(f) { scanTable = f; } };
   })();

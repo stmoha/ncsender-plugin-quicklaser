@@ -92,7 +92,8 @@
         cutPower: most, cutFeed: imp ? 12 * 25.4 : 300, cutPasses: 1
       };
     }
-    var shown = function(mm) { return roundDisplay(mmToDisplay(mm)); };
+    // This tab's lengths are in its own unit, inches or mm (units/length-units.js).
+    var shown = function(mm) { return qlLength.shown('grid', mm); };
     function fill(s) {
       s = Object.assign(defaults(), s);
       setMode(s.mode);
@@ -122,14 +123,14 @@
       var beam = displayToMm(num('qc-laser-beam', 0));
       return {
         mode: mode, cols: v('cols'), rows: v('rows'), powerFrom: v('pfrom'), powerTo: v('pto'), feedFrom: v('ffrom'), feedTo: v('fto'),
-        size: displayToMm(v('size')), gap: displayToMm(v('gap')), fill: qlFill.get(),
+        size: qlLength.mm('qlg-size'), gap: qlLength.mm('qlg-gap'), fill: qlFill.get(),
         beam: beam > 0 ? beam : 0.1, passes: Math.max(1, Math.floor(num('qc-laser-passes', 1))),
         labels: el('labels').checked, labelPower: v('lpower'), labelFeed: v('lfeed'), title: el('title').value,
         // The labels burned on the card say powers and speeds as the dialog shows them.
         powerMax: qlPower.full(),
         speedLabel: qlSpeed.own() ? '' : qlSpeed.id(), speedPer: qlSpeed.own() ? 0 : qlSpeed.perProgram(),
-        imperial: state.isImperial, origin: originAt.get(), offsetX: displayToMm(v('offx')), offsetY: displayToMm(v('offy')),
-        edge: edge, margin: displayToMm(v('margin')), etchPower: v('epower'), etchFeed: v('efeed'), cutPower: v('cpower'), cutFeed: v('cfeed'), cutPasses: v('cpasses')
+        imperial: state.isImperial, origin: originAt.get(), offsetX: qlLength.mm('qlg-offx'), offsetY: qlLength.mm('qlg-offy'),
+        edge: edge, margin: qlLength.mm('qlg-margin'), etchPower: v('epower'), etchFeed: v('efeed'), cutPower: v('cpower'), cutFeed: v('cfeed'), cutPasses: v('cpasses')
       };
     }
     function settings() {
@@ -176,8 +177,11 @@
     ['pfrom', 'pto', 'cols', 'rows', 'ffrom', 'fto', 'size', 'gap', 'lpower', 'lfeed', 'title', 'offx', 'offy'].concat(Object.keys(EDGE_FIELDS)).forEach(function(id) {
       ['input', 'change'].forEach(function(ev) { el(id).addEventListener(ev, changed); });
     });
+    ui.onResize(el('preview'), function() { if (state.currentTab === 'testgrid') renderSoon(); });
     qlFill.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
     qlSpeed.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
+    // Inches or mm for this tab's lengths: the preview's rulers and sizes follow.
+    qlLength.onChange(function(tab) { if (tab === 'grid' && state.currentTab === 'testgrid') renderSoon(); });
     // The Laser card's Beam Width and Passes are used here too.
     ['qc-laser-beam', 'qc-laser-passes'].forEach(function(id) {
       ['input', 'change'].forEach(function(ev) { $(id).addEventListener(ev, function() { if (state.currentTab === 'testgrid') renderSoon(); }); });
@@ -240,8 +244,7 @@
           (job.edge ? '<path class="qlt-lines" style="stroke:' + (job.edge.kind === 'cut' ? '#160500' : '#7a2418') + ';stroke-width:' +
             fixed(Math.max(v.beam, (job.edge.kind === 'cut' ? 2.6 : 1.1) * f.px)) + '" d="' + ui.pathData([job.edge.path]) + '"/>' : '');
       });
-      var size = state.isImperial ? ' in' : ' mm';
-      note(job.cells.length + ' squares · ' + ui.lengthText(b.x1 - b.x0) + ' × ' + ui.lengthText(b.y1 - b.y0) + size +
+      note(job.cells.length + ' squares · ' + ui.lengthText(b.x1 - b.x0, 'grid') + ' × ' + ui.lengthText(b.y1 - b.y0, 'grid') + qlLength.unit('grid') +
         ' · ' + ui.duration(core.runSeconds(job, v)) + (job.edge ? (job.edge.kind === 'cut' ? ' · cut out last' : ' · edge etched') : '') +
         (job.missing.length ? ' · left out of the title: ' + job.missing.join(' ') : ''), job.missing.length);
     }

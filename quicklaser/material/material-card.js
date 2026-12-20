@@ -55,8 +55,9 @@
     ROOT.appendChild(modal);
 
     var at = function(id) { return ROOT.querySelector('#ql-mat-' + id); };
-    var unit = function() { return state.isImperial ? 'in' : 'mm'; };
-    var shown = function(mm) { return roundDisplay(mmToDisplay(mm)); };
+    // Thickness is one of the laser's own lengths, in the unit picked for them (units/length-units.js).
+    var unit = function() { return qlLength.id('laser'); };
+    var shown = function(mm) { return qlLength.shown('laser', mm); };
     var plain = function(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
 
     // --------------------------------- Values ---------------------------------
@@ -68,7 +69,7 @@
     // The boxes, from the settings.
     function fields() {
       at('material').value = cur.material;
-      at('thickness-label').textContent = 'Thickness (' + unit() + ')';
+      qlLength.label(at('thickness-label'), 'Thickness', 'laser');
       at('thickness').value = shown(cur.thickness);
       at('watts').value = cur.watts;
       at('style').value = cur.style;
@@ -89,7 +90,7 @@
     }
     // The settings, from the boxes. One left empty keeps what it was.
     function read() {
-      var t = displayToMm(num('ql-mat-thickness', 0));
+      var t = qlLength.mm('ql-mat-thickness');
       cur = core.settings({ material: at('material').value, thickness: t > 0 ? t : cur.thickness,
         watts: Number(at('watts').value) > 0 ? at('watts').value : cur.watts, style: at('style').value,
         lineFeed: ownFeed('linefeed', cur.lineFeed), fillFeed: ownFeed('fillfeed', cur.fillFeed) });
@@ -129,6 +130,10 @@
     function use(op) {
       var r = (core.guesses(cur, env()) || []).filter(function(g) { return g.op === op && g.ok; })[0];
       if (!r) return;
+      // Artwork has no one power: the guess goes to its layers of that kind.
+      if (state.currentTab === 'art' && typeof qlArt !== 'undefined' && qlArt) { qlArt.use(op, r); close(); return; }
+      // On Ruler and Grid a cut is the edge's Cut Out: the marks keep the Laser card's.
+      if (typeof qlRuler !== 'undefined' && qlRuler && qlRuler.use(op, r)) { close(); return; }
       $('qc-laser-power').value = r.power;
       writeFeed('qc-laser-feed', r.feedMm);
       $('qc-laser-passes').value = r.passes;
@@ -175,11 +180,13 @@
       if (modal.hidden) return;
       var lost = !modal.contains(document.activeElement) && document.activeElement === document.body;
       rows();
-      var b = lost && at('rows').querySelector('.ql-speed-unit');
+      var b = lost && at('rows').querySelector('.nc-unit-switch');
       if (b) b.focus({ preventScroll: true });
     });
     // The laser's max S, if it comes while this is open.
     qlPower.onChange(function() { if (!modal.hidden) rows(); });
+    // Inches or mm for the laser's own lengths: the card says the thickness in it.
+    qlLength.onChange(function(tab) { if (tab === 'laser') summary(); });
     at('open').addEventListener('click', function() {
       modal.hidden = false;
       fields();   // the units may not have been known until now

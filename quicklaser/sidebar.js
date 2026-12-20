@@ -1,5 +1,6 @@
   // =========================== QuickLaser: sidebar ===========================
-  // One flat list: Cutter and Test Grid, then QuickCut's shapes, then Text.
+  // One flat list: Cutter and Test Grid, then QuickCut's shapes, then Text,
+  // Artwork, Ruler and Grid.
   // Put into the dialog by quicklaser/build.cjs after those two tabs, and
   // done to the built page only, so that config.html keeps QuickCut's sidebar
   // and its updates merge cleanly. A shape QuickCut adds to its Shapes group
@@ -14,4 +15,7 @@
     nav.insertBefore(tab('testgrid'), nav.firstChild);
     nav.insertBefore(tab('cutter'), nav.firstChild);
     nav.appendChild(tab('text'));
+    nav.appendChild(tab('art'));
+    nav.appendChild(tab('ruler'));
+    nav.appendChild(tab('graph'));
   })();

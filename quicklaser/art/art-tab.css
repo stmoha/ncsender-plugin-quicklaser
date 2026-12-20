@@ -1,0 +1,19 @@
+  /* QuickLaser: the Artwork tab. Each layer has its own power, speed and
+     passes, so the Laser card's don't show on it. */
+  .qc-content[data-view="art"] .qc-field:has(#qc-laser-power),
+  .qc-content[data-view="art"] .qc-field:has(#ql-power),
+  .qc-content[data-view="art"] .qc-field:has(#qc-laser-feed),
+  .qc-content[data-view="art"] .qc-field:has(#qc-laser-passes),
+  .qc-content[data-view="art"] .qc-tool-summary { display: none !important; }
+  /* A drawing is as often tall as wide: below the form, its preview is never short. */
+  .qc-content[data-view="art"] { --qlt-preview-min: clamp(340px, 55vh, 560px); }
+  .qla-name { flex: 1 1 200px; min-width: 0; color: var(--color-text-secondary); font-size: 0.85rem; overflow-wrap: anywhere; }
+  .qla-layers { display: flex; flex-direction: column; gap: 10px; }
+  .qla-layers:empty { display: none; }
+  .qla-layer { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--qlt-line); border-radius: 10px; }
+  .qla-layer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .qla-layer-head .qlt-group { margin-left: auto; }
+  .qla-swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--qlt-line); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); flex: 0 0 auto; }
+  .qla-count { color: var(--color-text-secondary); font-size: 0.82rem; }
+  .qla-layer.qla-off .qc-row-3 { display: none; }
+  .qla-layer.qla-off .qla-swatch { opacity: 0.35; }

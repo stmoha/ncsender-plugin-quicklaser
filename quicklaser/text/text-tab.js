@@ -25,19 +25,24 @@
       return '<div class="qc-field"><label for="' + id + '">' + label + '</label><input class="qc-input" autocomplete="off" spellcheck="false" id="' + id + '" ' + attrs + ' title="' + title + '"></div>';
     };
     // The Preview card: which point is at X0 Y0, the offsets, and the picture.
+    // Two cards, so each layout puts them where it has the room: the preview,
+    // and where the work sits (the point that is X0 Y0, and offsets from it).
     function previewCard(p, what) {
-      return '<div class="qc-header-card">' +
+      return '<div class="qc-header-card qlt-preview-card">' +
         '<h4 class="qc-header-card-title">Preview</h4>' +
         '<div class="qlt-stage">' +
-          '<div class="qlt-place"><div><div class="qlt-origin-label">X0 Y0 is at</div><div class="qlt-origin" id="' + p + '-origin">' +
+          '<svg class="qlt-preview" id="' + p + '-preview" viewBox="0 0 100 30" role="img" aria-label="Preview of the ' + what + ', with X0 Y0"></svg>' +
+        '</div>' +
+        '<p class="qc-mode-hint" id="' + p + '-note"></p>' +
+      '</div>' +
+      '<div class="qc-header-card qlt-place-card">' +
+        '<h4 class="qc-header-card-title">Position</h4>' +
+        '<div class="qlt-place"><div><div class="qlt-origin-label">X0 Y0 is at</div><div class="qlt-origin" id="' + p + '-origin">' +
             ORIGINS.map(function(o) { return '<button type="button" data-origin="' + o + '" title="X0 Y0 at the ' + o.replace('-', ' ') + ' of the ' + what + '" aria-label="' + o.replace('-', ' ') + '"></button>'; }).join('') +
           '</div></div>' +
             field(p + '-offx', 'Offset X', 'type="text" data-unit="length" step="1" value="0"', 'Moves the ' + what + ' right of the point picked above.') +
             field(p + '-offy', 'Offset Y', 'type="text" data-unit="length" step="1" value="0"', 'Moves the ' + what + ' back from the point picked above.') +
-          '</div>' +
-          '<svg class="qlt-preview" id="' + p + '-preview" viewBox="0 0 100 30" role="img" aria-label="Preview of the ' + what + ', with X0 Y0"></svg>' +
         '</div>' +
-        '<p class="qc-mode-hint" id="' + p + '-note"></p>' +
       '</div>';
     }
     // Returns { get, set } for the picker drawn by previewCard().
@@ -82,20 +87,21 @@
     }
     // How wide and how tall, written on the drawing.
     function sizeMarks(f) {
-      var b = f.box, p = f.px, unit = state.isImperial ? ' in' : ' mm';
+      var b = f.box, p = f.px, unit = qlLength.unit(f.tab);
       var x0 = b.x0, x1 = b.x1, top = -b.y1, foot = -b.y0, over = top - 8 * p, side = x1 + 8 * p;
       var line = function(a, c, d, e) { return 'M' + fixed(a) + ' ' + fixed(c) + 'L' + fixed(d) + ' ' + fixed(e); };
       return '<path class="qlt-dim" d="' + line(x0, over, x1, over) + line(x0, over - 4 * p, x0, over + 4 * p) + line(x1, over - 4 * p, x1, over + 4 * p) +
           line(side, top, side, foot) + line(side - 4 * p, top, side + 4 * p, top) + line(side - 4 * p, foot, side + 4 * p, foot) + '"/>' +
-        '<text class="qlt-dim-text" text-anchor="middle" x="' + fixed((x0 + x1) / 2) + '" y="' + fixed(over - 5 * p) + '" font-size="' + fixed(13 * p) + '">' + lengthText(x1 - x0) + unit + '</text>' +
-        '<text class="qlt-dim-text" text-anchor="middle" transform="translate(' + fixed(side + 15 * p) + ' ' + fixed((top + foot) / 2) + ') rotate(-90)" font-size="' + fixed(13 * p) + '">' + lengthText(foot - top) + unit + '</text>';
+        '<text class="qlt-dim-text" text-anchor="middle" x="' + fixed((x0 + x1) / 2) + '" y="' + fixed(over - 5 * p) + '" font-size="' + fixed(13 * p) + '">' + lengthText(x1 - x0, f.tab) + unit + '</text>' +
+        '<text class="qlt-dim-text" text-anchor="middle" transform="translate(' + fixed(side + 15 * p) + ' ' + fixed((top + foot) / 2) + ') rotate(-90)" font-size="' + fixed(13 * p) + '">' + lengthText(foot - top, f.tab) + unit + '</text>';
     }
-    // Rulers along the front and left, counting from X0 Y0, and a faint grid.
+    // Rulers along the front and left, counting from X0 Y0, and a faint grid:
+    // in the unit the tab's lengths are shown in.
     function rulers(f) {
-      var mm = state.isImperial ? 25.4 : 1, p = f.px;
-      var steps = state.isImperial ? [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [5, 10, 20, 50, 100, 200, 500, 1000, 2000];
+      var inch = qlLength.inches(f.tab), mm = inch ? 25.4 : 1, p = f.px;
+      var steps = inch ? [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [5, 10, 20, 50, 100, 200, 500, 1000, 2000];
       var step = steps.filter(function(v) { return v * mm / p >= 56; })[0] || steps[steps.length - 1];
-      var parts = state.isImperial ? 4 : 5;
+      var parts = inch ? 4 : 5;
       var strip = 20 * p, side = 40 * p, low = f.bottom - strip, inner = f.left + side;
       var grid = '', ticks = '', nums = '';
       var each = function(from, to, put) {
@@ -123,21 +129,34 @@
         edges: '<rect class="qlt-ruler" x="' + fixed(f.left) + '" y="' + fixed(low) + '" width="' + fixed(f.right - f.left) + '" height="' + fixed(strip) + '"/>' +
           '<rect class="qlt-ruler" x="' + fixed(f.left) + '" y="' + fixed(f.top) + '" width="' + fixed(side) + '" height="' + fixed(low - f.top) + '"/>' +
           '<path class="qlt-tick" d="' + ticks + '"/>' + nums +
-          '<text class="qlt-num qlt-unit" x="' + fixed(f.left + 6 * p) + '" y="' + fixed(f.bottom - 5 * p) + '" font-size="' + fixed(11 * p) + '">' + (state.isImperial ? 'in' : 'mm') + '</text>'
+          '<text class="qlt-num qlt-unit" x="' + fixed(f.left + 6 * p) + '" y="' + fixed(f.bottom - 5 * p) + '" font-size="' + fixed(11 * p) + '">' + (inch ? 'in' : 'mm') + '</text>'
       };
     }
     // Draws into a preview: grid, then inner(frame), X0 Y0, sizes and rulers.
     function paint(svg, box, inner) {
-      var f = frame(svg, box), r = rulers(f);
+      var f = frame(svg, box);
+      // Whose preview it is (qlr-preview is the Ruler's): that tab's unit.
+      f.tab = qlLength.tabOf(svg);
+      var r = rulers(f);
       svg.setAttribute('viewBox', f.viewBox);
       svg.innerHTML = r.grid + inner(f) + zeroMarks(f) + r.edges + sizeMarks(f);
+      svg._drawnAt = sizeOf(svg);
+    }
+    // A preview is as large as its tab has room for: drawn again, by redraw,
+    // when that is no longer the size it was drawn at.
+    function sizeOf(svg) { return svg.clientWidth + 'x' + svg.clientHeight; }
+    function onResize(svg, redraw) {
+      try {
+        new ResizeObserver(function() { if (svg.clientWidth && svg._drawnAt && svg._drawnAt !== sizeOf(svg)) redraw(); }).observe(svg);
+      } catch (e) { /* it keeps the shape it was drawn at */ }
     }
     function pathData(paths, close) {
       return paths.map(function(p) { return 'M' + p.map(function(q) { return fixed(q.x) + ' ' + fixed(-q.y); }).join('L') + (close ? 'Z' : ''); }).join('');
     }
-    var lengthText = function(mm) { return roundDisplay(mmToDisplay(mm)).toFixed(state.isImperial ? 3 : 1); };
+    // A size in a tab's unit, for a note or the drawing: "6.500", "165.1".
+    var lengthText = function(mm, tab) { return qlLength.text(tab || '', mm); };
     var duration = function(seconds) { return seconds ? 'about ' + (seconds < 90 ? Math.max(1, Math.round(seconds)) + ' s' : Math.round(seconds / 60) + ' min') : ''; };
-    // "Speed From (in/min)": the units are known once ncSender's settings are.
+    // "Speed From" and its unit: the units are known once ncSender's settings are.
     function unitLabels(root) {
       root.querySelectorAll('input[data-unit]').forEach(function(input) {
         var label = root.querySelector('label[for="' + input.id + '"]');
@@ -145,6 +164,8 @@
         if (!label.dataset.name) label.dataset.name = label.textContent;
         // A speed's unit is a button, which changes it everywhere.
         if (input.getAttribute('data-unit') === 'feed') qlSpeed.label(label, label.dataset.name);
+        // A length's is one too, for the lengths of its tab.
+        else if (qlLength.tabOf(input)) qlLength.label(label, label.dataset.name, qlLength.tabOf(input));
         else label.textContent = label.dataset.name + ' (' + (state.isImperial ? 'in' : 'mm') + ')';
       });
     }
@@ -186,8 +207,7 @@
         '<div class="qc-header-card">' +
           '<h4 class="qc-header-card-title">Text</h4>' +
           '<div class="qlt-toolbar">' +
-            '<div class="qlt-fontbox"><input type="text" readonly class="qc-input qlt-font" id="qlt-font" role="combobox" aria-expanded="false" aria-label="Font" title="Font. Single line fonts are drawn with one pass of the beam: the quickest.">' +
-              '<span class="qlt-font-shown" id="qlt-font-shown"></span><div class="qlt-font-menu" id="qlt-font-menu" role="listbox" hidden></div></div>' +
+            fontBox('qlt-font', 'Font. Single line fonts are drawn with one pass of the beam: the quickest.') +
             '<div class="qlt-size-field qc-field"><label for="qlt-size">Letter Height</label><input class="qc-input" type="text" autocomplete="off" spellcheck="false" id="qlt-size" data-unit="length" min="0.001" step="0.5" title="Height of the capital letters."></div>' +
             '<button type="button" class="qlt-tool qlt-wide" id="qlt-add-font" title="Use a .ttf, .otf or .woff font file of your own. It is kept in this browser.">Add font&hellip;</button>' +
             '<input type="file" id="qlt-font-file" accept=".ttf,.otf,.woff" hidden>' +
@@ -214,8 +234,6 @@
     var cutterView = ROOT.querySelector('.qc-content[data-view="cutter"]');
     cutterView.parentNode.insertBefore(section, cutterView);
 
-    var fontInput = section.querySelector('#qlt-font'), fontMenu = section.querySelector('#qlt-font-menu'), fontShown = section.querySelector('#qlt-font-shown');
-    var currentFont = core.DEFAULTS.font, cursor = 0;
     function fontList() {
       return core.FONTS.map(function(f) { return { id: f.id, name: f.name, group: f.group }; })
         .concat(Object.keys(shared.user).sort().map(function(id) { return { id: id, name: shared.user[id].name, group: 'Your fonts' }; }));
@@ -226,89 +244,113 @@
       if (shared.samples[id]) return shared.samples[id];
       var info = core.fontInfo(id);
       var ready = function(i) { var f = shared.fonts[core.fontFile(i, false, false).file]; return !!(f && f.paths); };
-      if (!(info ? ready(info) : shared.user[id] && shared.user[id].font) || !ready(core.fontInfo(core.DEFAULTS.font))) return null;
+      if (!(info ? ready(info) : shared.user[id] && shared.user[id].font)) return null;
+      // The font that stands in for a letter this one lacks may not be read
+      // yet: the letter is then left out, and the sample made again later.
+      var whole = ready(core.fontInfo(core.DEFAULTS.font));
+      var get = whole ? getFont : function(other, bold, italic) { return getFont(id, bold, italic); };
       var chars = Array.from(fontName(id)).map(function(ch) { return { ch: ch, font: id, cap: 10, style: 'fill' }; });
-      var line = core.layout([{ align: 'left', cap: 10, chars: chars }], getFont, { tolerance: 0.1 }).lines[0];
+      var set = core.layout([{ align: 'left', cap: 10, chars: chars }], get, { tolerance: 0.1 }), line = set.lines[0];
       var width = 1;
       line.fill.concat(line.strokes).forEach(function(p) { p.forEach(function(q) { if (q.x + 1 > width) width = q.x + 1; }); });
-      return (shared.samples[id] = '<svg class="qlt-sample" viewBox="-0.5 -13.5 ' + fixed(width) + ' 18" style="width:' + Math.round(width * 26 / 18) + 'px">' +
-        '<path class="f" d="' + pathData(line.fill, true) + '"/><path class="s" d="' + pathData(line.strokes) + '"/></svg>');
+      var made = '<svg class="qlt-sample" viewBox="-0.5 -13.5 ' + fixed(width) + ' 18" style="width:' + Math.round(width * 26 / 18) + 'px">' +
+        '<path class="f" d="' + pathData(line.fill, true) + '"/><path class="s" d="' + pathData(line.strokes) + '"/></svg>';
+      if (whole || !set.missing.length) shared.samples[id] = made;
+      return made;
     }
-    function showFont(id) {
-      currentFont = id;
-      fontInput.value = id ? fontName(id) : 'Mixed fonts';
-      fontShown.innerHTML = (id && sample(id)) || esc(fontInput.value);
+    // The box a font is chosen in, for fontMenuOf().
+    function fontBox(id, title) {
+      return '<div class="qlt-fontbox"><input type="text" readonly class="qc-input qlt-font" id="' + id + '" role="combobox" aria-expanded="false" aria-label="Font" title="' + title + '">' +
+        '<span class="qlt-font-shown"></span><div class="qlt-font-menu" role="listbox" hidden></div></div>';
     }
-    function highlight(index, scroll) {
-      var items = fontMenu.querySelectorAll('.qlt-font-item');
-      if (!items.length) return;
-      cursor = (index + items.length) % items.length;
-      items.forEach(function(el, i) { el.classList.toggle('qlt-on', i === cursor); });
-      if (scroll) items[cursor].scrollIntoView({ block: 'nearest' });
-    }
-    function drawMenu() {
-      var group = '';
-      fontMenu.innerHTML = fontList().map(function(f) {
-        var head = f.group === group ? '' : '<div class="qlt-font-group">' + esc(group = f.group) + '</div>';
-        return head + '<div class="qlt-font-item" role="option" data-font="' + f.id + '" title="' + esc(f.name) + '" aria-label="' + esc(f.name) + '" aria-selected="' + (f.id === currentFont) + '">' + (sample(f.id) || esc(f.name)) + '</div>';
-      }).join('');
-    }
-    function openMenu() {
-      if (!fontMenu.hidden) return;
-      var at = fontList().map(function(f) { return f.id; }).indexOf(currentFont);
-      fontMenu.hidden = false;
-      fontInput.setAttribute('aria-expanded', 'true');
-      drawMenu();
-      highlight(Math.max(0, at), true);
-      ready().then(function() {
-        return Promise.all(fontList().map(function(f) { return loadRegular(f.id).catch(function() {}); }));
-      }).then(function() {
-        if (fontMenu.hidden) return;
-        var top = fontMenu.scrollTop;
+    // The menu of a font box: every font, its name drawn in the font itself.
+    // before() resolves once fonts can be read; picked(id) when one is chosen.
+    var fontMenus = [];
+    function fontMenuOf(box, before, picked, failed) {
+      var fontInput = box.querySelector('input'), fontMenu = box.querySelector('.qlt-font-menu'), fontShown = box.querySelector('.qlt-font-shown');
+      var currentFont = core.DEFAULTS.font, cursor = 0;
+      function showFont(id) {
+        currentFont = id;
+        fontInput.value = id ? fontName(id) : 'Mixed fonts';
+        fontShown.innerHTML = (id && sample(id)) || esc(fontInput.value);
+      }
+      function highlight(index, scroll) {
+        var items = fontMenu.querySelectorAll('.qlt-font-item');
+        if (!items.length) return;
+        cursor = (index + items.length) % items.length;
+        items.forEach(function(el, i) { el.classList.toggle('qlt-on', i === cursor); });
+        if (scroll) items[cursor].scrollIntoView({ block: 'nearest' });
+      }
+      function drawMenu() {
+        var group = '';
+        fontMenu.innerHTML = fontList().map(function(f) {
+          var head = f.group === group ? '' : '<div class="qlt-font-group">' + esc(group = f.group) + '</div>';
+          return head + '<div class="qlt-font-item" role="option" data-font="' + f.id + '" title="' + esc(f.name) + '" aria-label="' + esc(f.name) + '" aria-selected="' + (f.id === currentFont) + '">' + (sample(f.id) || esc(f.name)) + '</div>';
+        }).join('');
+      }
+      function openMenu() {
+        if (!fontMenu.hidden || fontInput.disabled) return;
+        var at = fontList().map(function(f) { return f.id; }).indexOf(currentFont);
+        fontMenu.hidden = false;
+        fontInput.setAttribute('aria-expanded', 'true');
         drawMenu();
-        fontMenu.scrollTop = top;
-        highlight(cursor);
-        showFont(currentFont);
-      }).catch(function(err) { note(err.message, true); });
+        highlight(Math.max(0, at), true);
+        before().then(function() {
+          return Promise.all(fontList().map(function(f) { return loadRegular(f.id).catch(function() {}); }));
+        }).then(function() {
+          if (fontMenu.hidden) { showFont(currentFont); return; }
+          var top = fontMenu.scrollTop;
+          drawMenu();
+          fontMenu.scrollTop = top;
+          highlight(cursor);
+          showFont(currentFont);
+        }).catch(failed);
+      }
+      function closeMenu() {
+        fontMenu.hidden = true;
+        fontInput.setAttribute('aria-expanded', 'false');
+      }
+      function pickFont(id) {
+        closeMenu();
+        picked(id);
+      }
+      fontInput.addEventListener('mousedown', function() { if (fontMenu.hidden) openMenu(); else closeMenu(); });
+      fontInput.addEventListener('blur', closeMenu);
+      fontInput.addEventListener('keydown', function(e) {
+        var list = fontList(), k = e.key;
+        if (k === 'ArrowDown' || k === 'ArrowUp') {
+          e.preventDefault();
+          if (fontMenu.hidden) openMenu(); else highlight(cursor + (k === 'ArrowDown' ? 1 : -1), true);
+        } else if (k === 'Enter' || k === ' ') {
+          e.preventDefault();
+          if (fontMenu.hidden) openMenu(); else pickFont(list[cursor].id);
+        } else if (k === 'Escape' && !fontMenu.hidden) {
+          e.preventDefault();
+          e.stopPropagation();   // ncSender would close the whole dialog
+          closeMenu();
+        } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !fontMenu.hidden) {
+          // The next font starting with that letter.
+          for (var step = 1; step <= list.length; step++) {
+            var i = (cursor + step) % list.length;
+            if (list[i].name.charAt(0).toLowerCase() === k.toLowerCase()) { highlight(i, true); break; }
+          }
+        }
+      });
+      // The box keeps the focus while the menu is clicked or scrolled.
+      fontMenu.addEventListener('mousedown', function(e) { e.preventDefault(); });
+      fontMenu.addEventListener('click', function(e) {
+        var item = e.target.closest('.qlt-font-item');
+        if (item) pickFont(item.getAttribute('data-font'));
+      });
+      var menu = { show: showFont, get: function() { return currentFont; }, redraw: function() { if (!fontMenu.hidden) drawMenu(); } };
+      fontMenus.push(menu);
+      showFont(currentFont);
+      return menu;
     }
-    function closeMenu() {
-      fontMenu.hidden = true;
-      fontInput.setAttribute('aria-expanded', 'false');
-    }
-    function pickFont(id) {
-      closeMenu();
+    var showFont = fontMenuOf(section.querySelector('.qlt-fontbox'), function() { return ready(); }, function(id) {
       ready().then(function() { return loadFont(id); }).then(function() { applyFormat('qlfont', id); })
         .catch(function(err) { note(err.message, true); });
-    }
-    fontInput.addEventListener('mousedown', function() { if (fontMenu.hidden) openMenu(); else closeMenu(); });
-    fontInput.addEventListener('blur', closeMenu);
-    fontInput.addEventListener('keydown', function(e) {
-      var list = fontList(), k = e.key;
-      if (k === 'ArrowDown' || k === 'ArrowUp') {
-        e.preventDefault();
-        if (fontMenu.hidden) openMenu(); else highlight(cursor + (k === 'ArrowDown' ? 1 : -1), true);
-      } else if (k === 'Enter' || k === ' ') {
-        e.preventDefault();
-        if (fontMenu.hidden) openMenu(); else pickFont(list[cursor].id);
-      } else if (k === 'Escape' && !fontMenu.hidden) {
-        e.preventDefault();
-        e.stopPropagation();   // ncSender would close the whole dialog
-        closeMenu();
-      } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !fontMenu.hidden) {
-        // The next font starting with that letter.
-        for (var step = 1; step <= list.length; step++) {
-          var i = (cursor + step) % list.length;
-          if (list[i].name.charAt(0).toLowerCase() === k.toLowerCase()) { highlight(i, true); break; }
-        }
-      }
-    });
-    // The box keeps the focus while the menu is clicked or scrolled.
-    fontMenu.addEventListener('mousedown', function(e) { e.preventDefault(); });
-    fontMenu.addEventListener('click', function(e) {
-      var item = e.target.closest('.qlt-font-item');
-      if (item) pickFont(item.getAttribute('data-font'));
-    });
-    showFont(currentFont);
+    }, function(err) { note(err.message, true); }).show;
 
     // ------------------------------- Libraries -------------------------------
     function fetchFile(name, as) {
@@ -410,6 +452,20 @@
           .catch(function(err) { console.warn('[QuickLaser] the editor cannot show ' + info.name + ':', err); }));
       });
     }
+    // A font for another tab's writing (Ruler, Grid), in its regular style.
+    // An outline font needs opentype, which comes with the editor's libraries.
+    function labelFont(id) {
+      var info = core.fontInfo(id);
+      if (info) return (info.single ? Promise.resolve() : loadLibraries()).then(function() { return loadFile(info, info.id, core.fontFile(info, false, false).file); });
+      // One of your own fonts; the usual one if it has gone.
+      return fontsReady().then(function() { return loadFont(id); }).then(function() {
+        return (shared.user[id] && shared.user[id].font) || labelFont('line-readability');
+      });
+    }
+    // What another tab's font menu needs before it reads fonts: the libraries
+    // and your own fonts, without the editor.
+    var usersRead = null;
+    function fontsReady() { return loadLibraries().then(function() { return usersRead || (usersRead = loadUserFonts()); }); }
     function getFont(id, bold, italic) {
       var info = core.fontInfo(id);
       if (!info && shared.user[id] && shared.user[id].font) return { font: shared.user[id].font, fauxItalic: italic };
@@ -433,7 +489,7 @@
     function loadUserFonts() {
       return fontStore('readonly', function(store) { return store.getAll(); }).then(function(all) {
         (all || []).forEach(function(f) { if (!shared.user[f.id]) shared.user[f.id] = { name: f.name, data: f.data }; });
-        if (!fontMenu.hidden) drawMenu();
+        fontMenus.forEach(function(m) { m.redraw(); });
       }).catch(function(err) { console.warn('[QuickLaser] your fonts could not be read:', err); });
     }
     section.querySelector('#qlt-add-font').addEventListener('click', function() { section.querySelector('#qlt-font-file').click(); });
@@ -530,7 +586,7 @@
       showFont(font);
       var cap = one(format.qlsize, defaultCap());
       var size = section.querySelector('#qlt-size');
-      if (document.activeElement !== size) size.value = cap === '' ? '' : roundDisplay(mmToDisplay(Number(cap)));
+      if (document.activeElement !== size) size.value = cap === '' ? '' : qlLength.shown('text', Number(cap));
       var info = core.fontInfo(font);
       var press = function(id, on, off) {
         var b = section.querySelector('#qlt-' + id);
@@ -558,7 +614,7 @@
       section.querySelector('#qlt-' + s).addEventListener('click', function() { applyFormat('qlstyle', s); });
     });
     var sizeChanged = function() {
-      var mm = displayToMm(num('qlt-size', 0));
+      var mm = qlLength.mm('qlt-size');
       if (mm > 0 && mm <= 1000) applyFormat('qlsize', String(+mm.toFixed(3)));
     };
     section.querySelector('#qlt-size').addEventListener('change', sizeChanged);
@@ -569,7 +625,10 @@
       var el = section.querySelector('#qlt-' + id);
       ['input', 'change'].forEach(function(ev) { el.addEventListener(ev, function() { renderSoon(); saveSoon(); }); });
     });
+    onResize(section.querySelector('#qlt-preview'), function() { if (state.currentTab === 'text') renderSoon(); });
     qlFill.onChange(function() { if (state.currentTab === 'text') renderSoon(); });
+    // Inches or mm for this tab's lengths: the rulers and sizes follow.
+    qlLength.onChange(function(tab) { if (tab === 'text') renderSoon(); });
     // The Beam Width, from the shared Laser card, changes the fill.
     ['input', 'change'].forEach(function(ev) { $('qc-laser-beam').addEventListener(ev, function() { if (state.currentTab === 'text') renderSoon(); }); });
 
@@ -577,7 +636,7 @@
       var beam = displayToMm(num('qc-laser-beam', 0));
       return {
         lineSpacing: num('qlt-line', 1), letterSpacing: num('qlt-track', 0), angle: num('qlt-angle', 0),
-        origin: originAt.get(), offsetX: displayToMm(num('qlt-offx', 0)), offsetY: displayToMm(num('qlt-offy', 0)),
+        origin: originAt.get(), offsetX: qlLength.mm('qlt-offx'), offsetY: qlLength.mm('qlt-offy'),
         beam: beam > 0 ? beam : 0.1, fill: qlFill.get()
       };
     }
@@ -596,7 +655,7 @@
       saved = s;
       var set = function(id, v) { if (v != null && isFinite(v)) section.querySelector('#qlt-' + id).value = v; };
       set('line', s.lineSpacing); set('track', s.letterSpacing); set('angle', s.angle);
-      set('offx', roundDisplay(mmToDisplay(s.offsetX || 0))); set('offy', roundDisplay(mmToDisplay(s.offsetY || 0)));
+      set('offx', qlLength.shown('text', s.offsetX || 0)); set('offy', qlLength.shown('text', s.offsetY || 0));
       originAt.set(s.origin);
       if (quill && s.doc) {
         Promise.all(fontsIn(s.doc).map(loadFont)).then(function() { quill.setContents(s.doc, 'silent'); showFormat(); renderSoon(); });
@@ -651,10 +710,9 @@
           '<path class="qlt-filled" d="' + pathData(built.shapes, true) + '"/>' +
           '<path class="qlt-lines" style="stroke-width:' + fixed(Math.max(options().beam, f.px * 1.2)) + '" d="' + pathData(built.lines) + '"/>';
       });
-      var unit = state.isImperial ? 'in' : 'mm';
       var feed = num('qc-laser-feed', 0) * (state.isImperial ? 25.4 : 1);
       var seconds = core.runSeconds(built, feed, num('qc-laser-passes', 1), qlFill.get());
-      note(lengthText(b.x1 - b.x0) + ' × ' + lengthText(b.y1 - b.y0) + ' ' + unit +
+      note(lengthText(b.x1 - b.x0, 'text') + ' × ' + lengthText(b.y1 - b.y0, 'text') + qlLength.unit('text') +
         (seconds ? ' · ' + duration(seconds) : '') +
         (built.missing.length ? ' · left out, no font has: ' + built.missing.join(' ') : ''), built.missing.length);
     }
@@ -737,8 +795,9 @@
       HELP_ORDER.splice(HELP_ORDER.indexOf('cutter'), 0, 'text');
     } catch (e) { console.warn('[QuickLaser] no Help for Text:', e); }
 
-    return { core: core, ready: ready, render: render, settings: settings, ui: {
-      field: field, previewCard: previewCard, originPicker: originPicker, paint: paint, pathData: pathData,
+    return { core: core, ready: ready, render: render, settings: settings, labelFont: labelFont, ui: {
+      fontBox: fontBox, fontMenu: function(box, picked, failed) { return fontMenuOf(box, fontsReady, picked, failed); },
+      field: field, previewCard: previewCard, originPicker: originPicker, paint: paint, onResize: onResize, pathData: pathData,
       lengthText: lengthText, duration: duration, blockOf: blockOf, unitLabels: unitLabels, liftLine: liftLine, fetchFile: fetchFile, fixed: fixed
     } };
   })();

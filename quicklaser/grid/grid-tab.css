@@ -3,7 +3,7 @@
   .qc-content[data-view="testgrid"] .qc-field:has(#qc-laser-power),
   .qc-content[data-view="testgrid"] .qc-field:has(#qc-laser-feed),
   .qc-content[data-view="testgrid"] .qc-tool-summary { display: none !important; }
-  #qlg-preview { height: 340px; }
+  .qc-content[data-view="testgrid"] { --qlt-preview-min: 340px; }
   .qc-content[data-view="testgrid"] .qc-switch-label { display: flex; align-items: center; gap: 12px; }
   #qlg-title { text-align: left; }
   /* The card edge's fields: as many columns as the choice shows. */

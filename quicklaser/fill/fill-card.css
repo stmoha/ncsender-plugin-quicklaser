@@ -3,17 +3,22 @@
      shape whose Cut Type is Fill. */
   #ql-fill-card { display: none; }
   .qc-content[data-view="text"] #ql-fill-card,
+  .qc-content[data-view="art"] #ql-fill-card,
   .qc-content[data-view="testgrid"]:not(.qlg-cutting) #ql-fill-card,
   .qc-content.qlf-filling #ql-fill-card { display: flex; flex-direction: column; gap: 10px; }
   /* One card under the other, from the top, rather than sharing the height. On
      a short window the column then scrolls by itself: it is as tall as the
      panel and stays put, so what's below its foot would be out of reach. */
-  .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) #qc-common-cards > .qc-header-card { flex: 0 0 auto; }
-  .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) #qc-common-cards { overflow: hidden auto; }
+  .qc-content:is([data-view="text"], [data-view="testgrid"], [data-view="art"], .qlf-filling) #qc-common-cards > .qc-header-card { flex: 0 0 auto; }
+  .qc-content:is([data-view="text"], [data-view="testgrid"], [data-view="art"], .qlf-filling) #qc-common-cards { overflow: hidden auto; }
+  /* Above the tab (a narrow or upright window) they keep their height, and
+     the tab scrolls: scrolling by themselves there, they were squeezed to a
+     strip by what is below. */
+  .qc-content:is([data-view="text"], [data-view="testgrid"], [data-view="art"], .qlf-filling) .qc-panel > #qc-common-cards { flex-shrink: 0; }
   /* Beside the tab, the cards run to the column's edge, which clips: room there
      for the ring round a focused button or box, without moving anything. */
   @media (orientation: landscape) and (min-width: 1200px) {
-    .qc-content:is([data-view="text"], [data-view="testgrid"], .qlf-filling) .qc-panel > #qc-common-cards { margin-right: -8px; padding-right: 8px; }
+    .qc-content:is([data-view="text"], [data-view="testgrid"], [data-view="art"], .qlf-filling) .qc-panel > #qc-common-cards { margin-right: -8px; padding-right: 8px; }
   }
   /* QuickCut's Pocket fields: a fill has Fill Settings instead. */
   .qc-rect-clearing-only, .qc-circ-clearing-only, .qc-poly-clearing-only, .qc-slt-clearing-only { display: none !important; }

@@ -1,0 +1,42 @@
+  /* QuickLaser: the Ruler and Grid tabs. Their menus share a row three to a
+     row: they give way, rather than hold the row as wide as their longest
+     choice. */
+  .qlr-panel .qc-field:has(select.qc-select), .qlr-panel select.qc-select { min-width: 0; }
+  #qlr-title { text-align: left; }
+  /* The edge's own fields: as many to a row as there is room for. */
+  .qlr-panel .qlg-edge-row { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  /* Numbers, Scale Name: on or off. */
+  .qc-content .qlr-panel button.qlt-tool[data-press][aria-pressed="true"] { background: var(--color-accent, #4a9df0); border-color: transparent; color: #fff; }
+  .qc-content .qlr-panel button.qlt-tool:disabled { opacity: 0.35; cursor: not-allowed; }
+  /* A grid is as often tall as wide: below the form, its preview is never short. */
+  .qc-content[data-view="graph"] { --qlt-preview-min: clamp(340px, 55vh, 560px); }
+  /* A ruler is long and narrow: its preview keeps the whole width, above the
+     settings, with Position beside it, and where there is the height both
+     stay in sight as the settings scroll. */
+  .qc-content[data-view="ruler"] { --qlt-preview-min: 240px; }
+  @container (min-width: 1250px) {
+    .qlr-panel .qlt-stack.qlr-across { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: none; gap: 12px; align-items: stretch; }
+    .qlr-panel .qlt-stack.qlr-across > :not(.qlt-preview-card) ~ :not(.qlt-preview-card) { margin-top: 0; }
+    .qlr-panel .qlt-stack.qlr-across > :not(.qlt-preview-card):not(.qlt-place-card) { grid-column: 1 / -1; }
+    .qlr-panel .qlr-across > .qlt-place-card { grid-column: 1; grid-row: 1; order: 0; }
+    .qlr-panel .qlr-across > .qlt-preview-card { grid-column: 2; grid-row: 1; position: static; height: auto; }
+    .qlr-panel .qlr-across .qlt-place { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: 150px; gap: 8px; }
+    .qlr-panel .qlr-across .qlt-place > .qc-field { flex: 0 0 auto; }
+    .qlr-panel .qlr-across .qlt-place > div:first-child { display: block; }
+    .qlr-panel .qlr-across .qlt-place > div:first-child > .qlt-origin-label { margin-bottom: 6px; }
+    .qlr-panel .qlr-across svg.qlt-preview { min-height: 240px; }
+  }
+  @container (min-width: 1250px) and (min-height: 760px) {
+    .qlr-panel .qlr-across > :is(.qlt-preview-card, .qlt-place-card) { position: sticky; top: 0; z-index: 2; box-shadow: 0 10px 14px -10px rgba(0, 0, 0, 0.55); }
+    /* The strip above them and the gap between, where the cards would show as they pass. */
+    .qlr-panel .qlr-across > :is(.qlt-preview-card, .qlt-place-card)::before,
+    .qlr-panel .qlr-across > .qlt-preview-card::after { content: ""; position: absolute; background: color-mix(in srgb, var(--color-surface) 80%, #000); }
+    .qlr-panel .qlr-across > :is(.qlt-preview-card, .qlt-place-card)::before { left: -14px; right: -1px; bottom: 100%; height: 22px; }
+    .qlr-panel .qlr-across > .qlt-preview-card::after { right: 100%; width: 13px; top: -1px; bottom: -1px; margin-right: 1px; }
+    body.theme-light .qlr-panel .qlr-across > :is(.qlt-preview-card, .qlt-place-card)::before,
+    body.theme-light .qlr-panel .qlr-across > .qlt-preview-card::after { background: color-mix(in srgb, var(--color-surface-muted) 70%, #c9d2dc); }
+  }
+  /* The font menu, in a field of its own. */
+  .qlr-panel .qc-field > .qlt-fontbox { flex: 0 0 auto; }
+  .qlr-panel .qlt-font-menu { min-width: 260px; }
+  .qlr-panel .qlt-fontbox:has(input:disabled) { opacity: 0.45; }

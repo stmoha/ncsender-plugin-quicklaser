@@ -8,7 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { build } = require('../quicklaser/build.cjs');
-const S = require('../quicklaser/speed/speed-core.cjs')();
+// The sums are ncsender-unit-switch's, as QuickLaser carries it (quicklaser/units/).
+const S = require('../quicklaser/sync-unit-switch.cjs').load().speed;
 const T = require('../quicklaser/text/text-core.cjs')();
 const G = require('../quicklaser/grid/grid-core.cjs')(T);
 
@@ -96,10 +97,10 @@ test('the built dialog has it before the rest of QuickLaser, and they ask it', (
   try {
     const built = fs.readFileSync(path.join(build(out, { makeZip: false }).folder, 'config.html'), 'utf8');
     const at = (s) => { const i = built.indexOf(s); assert.ok(i >= 0, s); return i; };
-    const order = [at('function makeQuickLaserSpeed() {'), at('var qlSpeed = (function() {'), at('var qlSpindle = (function() {'), at('var qlFill = (function() {'),
+    const order = [at('var NcUnitSwitch = (function () {'), at('var qlSpeed = (function() {'), at('var qlSpindle = (function() {'), at('var qlFill = (function() {'),
       at('var qlMaterial = (function() {'), at('var qlGrid = '), at('\n  init();\n})();\n')];
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    assert.ok(built.includes('.qc-wrapper button.ql-speed-unit {'));
+    assert.ok(built.includes('.qc-wrapper button.nc-unit-switch {'));
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
   // Nothing of QuickLaser's writes a speed's unit itself.
   for (const f of ['quicklaser/grid/grid-tab.js', 'quicklaser/material/material-card.js', 'quicklaser/text/text-tab.js']) {
