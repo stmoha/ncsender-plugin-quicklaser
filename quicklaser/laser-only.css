@@ -3,6 +3,9 @@
   .qc-laser-switchrow { display: none !important; }
   /* Climb or Conventional is which way a spinning bit meets the wood. */
   .qc-dir-field { display: none !important; }
+  /* Chamfer is a V-bit's: no "Chamfer this shape" from beside Generate, which is one button again. */
+  .qc-wrapper .qc-split-more, .qc-wrapper .qc-split-menu { display: none !important; }
+  .qc-wrapper .qc-split > .qc-primary-btn:first-child { border-radius: 10px !important; }
   /* The version under the title, in room taken from around it, so the tabs
      still all show on a short window. */
   .qc-sidebar-header { padding-bottom: 8px; margin-bottom: 6px; }

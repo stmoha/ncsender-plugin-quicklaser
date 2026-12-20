@@ -626,6 +626,8 @@
       ['input', 'change'].forEach(function(ev) { el.addEventListener(ev, function() { renderSoon(); saveSoon(); }); });
     });
     onResize(section.querySelector('#qlt-preview'), function() { if (state.currentTab === 'text') renderSoon(); });
+    // The estimate follows the machine's acceleration and speeds, once it has said them.
+    qlAccel.then(function() { if (rootAlive() && state.currentTab === 'text') renderSoon(); });
     qlFill.onChange(function() { if (state.currentTab === 'text') renderSoon(); });
     // Inches or mm for this tab's lengths: the rulers and sizes follow.
     qlLength.onChange(function(tab) { if (tab === 'text') renderSoon(); });
@@ -711,7 +713,7 @@
           '<path class="qlt-lines" style="stroke-width:' + fixed(Math.max(options().beam, f.px * 1.2)) + '" d="' + pathData(built.lines) + '"/>';
       });
       var feed = num('qc-laser-feed', 0) * (state.isImperial ? 25.4 : 1);
-      var seconds = core.runSeconds(built, feed, num('qc-laser-passes', 1), qlFill.get());
+      var seconds = core.runSeconds(built, feed, num('qc-laser-passes', 1), qlFill.get(), qlAccel.get());
       note(lengthText(b.x1 - b.x0, 'text') + ' × ' + lengthText(b.y1 - b.y0, 'text') + qlLength.unit('text') +
         (seconds ? ' · ' + duration(seconds) : '') +
         (built.missing.length ? ' · left out, no font has: ' + built.missing.join(' ') : ''), built.missing.length);

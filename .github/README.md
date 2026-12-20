@@ -9,7 +9,7 @@ The laser version of [QuickCut](https://github.com/siganberg/ncsender-plugin-qui
 It works like LightBurn: the program **never moves Z**, so wherever Z is when you press Run is where the beam cuts from. Focus the laser on the work first. There are no plunges, hops or depth passes, and no spindle.
 
 - **Shapes:** Rectangle, Circle, Triangle, Ellipse, Polygon, Star, Slot, Arc Slot, Trapezoid, Arch and Pointed Arch, with patterns.
-- **Cutter:** a straight parting cut to an exact size.
+- **Cutter:** a straight parting cut to an exact size. **Cut Direction** says which way the beam runs along the cut (Left to Right, Right to Left, Front to Back, Back to Front), or Back and Forth to turn round each pass. A **Target Size** of 0 cuts on the line X or Y was zeroed on, with the edge of the cut on it.
 - **Text:** formatted text to engrave, outline or write with single strokes. See below.
 - **Artwork:** a drawing from an SVG file, each colour in it filled, followed as a line or cut. See below.
 - **Ruler:** rulers, tapes and drawing scales, with a scale of its own on each edge. See below.
@@ -40,7 +40,7 @@ One set of settings for filled shapes, Text and engraved Test Grid squares, as i
 | Cross-Hatch | off | Fills a second time at right angles. |
 | Overscanning | on, 2.5% | Runs past each end of a line with the beam off; the distance is that share of a second's travel. |
 | Scan Angle | 0° | The direction of the lines, on the machine. |
-| Fill All Shapes at Once / Shapes Individually | All at Once | One raster across a whole pattern or text, or one a copy or letter. |
+| Fill All Shapes at Once / Shapes Individually | All at Once | One raster across a whole pattern, text, artwork layer or the numbers of a ruler or grid, or one a copy, letter or number. At once, a line runs through everything in its row that is no more than 50 mm from the next; what is further away is a run of its own (the columns of numbers either side of a grid), filled nearest first. |
 
 Under Overscan, Fill Settings says how much this machine needs to be at the Feed Rate when it starts to burn. From a stop that takes v²/2a of travel, a being the machine's acceleration (grblHAL's `$120` for X, `$121` for Y): 200 mm/s at 500 mm/s² needs 40 mm, which is 20%. **Use** sets it. When what is set is too short, the Fill card says so.
 
@@ -62,7 +62,9 @@ No measuring is needed. The offset is kept for that speed and worked out in prop
 
 **Export for LightBurn…**, in the same window, saves the offsets as `QuickLaser-ScanningOffsets.lbso`, through the browser ncSender is open in. In LightBurn, open Device Settings, and under Scanning Offset Adjustment press **Import**, then turn on **Enable Scanning Offset Adjustment**. Importing replaces the table LightBurn has. A QuickLaser offset is LightBurn's Line Shift: half the gap between a line burned out and a line burned back.
 
-A filled shape's program uses `M4`, so the power follows the speed. Gaps between copies are crossed at the Feed Rate with the beam off. Overscanning takes the head a little outside the shape, so leave room at the edge of the machine's travel.
+A filled shape's program uses `M4`, so the power follows the speed. Gaps between copies are crossed with the beam off: at the Feed Rate, or at rapid speed (`G0`, in line with the sweep) where the gap is more than 3 mm wider than the overscan at each side of it. The head then runs the overscan past one burn, rapids, and runs the overscan up to the next, so it is at the Feed Rate when it burns. The Alignment Test always crosses its gaps at the Feed Rate.
+
+The time each tab shows is worked out from its program as grblHAL runs it: each move speeds up and slows down at the machine's acceleration (`$120`, `$121`), rapids go at its max rates (`$110`, `$111`, which also cap a feed), and corners slow the head as its junction deviation (`$11`) allows, so a fill line that turns back stops. Until the machine has said, it takes 500 mm/s², rapids at 3000 mm/min or the fastest feed, and 0.01 mm. Overscanning takes the head a little outside the shape, so leave room at the edge of the machine's travel.
 
 ## Text
 

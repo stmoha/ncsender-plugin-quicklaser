@@ -315,13 +315,15 @@
               '" d="' + ui.pathData(points(true), true) + ui.pathData(points(false)) + '"/>';
           }).join('');
       });
-      var seconds = core.runSeconds(job, o.fill), out = [];
+      var seconds = core.runSeconds(job, o.fill, qlAccel.get()), out = [];
       if (left.text) out.push(left.text + ' piece' + (left.text === 1 ? '' : 's') + ' of text (turn text into outlines where it was drawn)');
       if (left.images) out.push(left.images + ' picture' + (left.images === 1 ? '' : 's'));
       note(sizeWords(b.x1 - b.x0, b.y1 - b.y0) + (seconds ? ' · ' + ui.duration(seconds) : '') + (out.length ? ' · left out: ' + out.join(', ') : ''), out.length);
     }
     ui.onResize(el('preview'), function() { if (state.currentTab === 'art' && shared.art) renderSoon(); });
     qlFill.onChange(function() { if (state.currentTab === 'art') renderSoon(); });
+    // The estimate follows the machine's acceleration and speeds, once it has said them.
+    qlAccel.then(function() { if (rootAlive() && state.currentTab === 'art' && shared.art) renderSoon(); });
     // Inches or mm for this tab's lengths: the size is written from the drawing again, exactly.
     qlLength.onChange(function(tab) { if (tab === 'art') { showSize(); renderSoon(); } });
     qlSpeed.onChange(function() { if (state.currentTab === 'art') renderSoon(); });

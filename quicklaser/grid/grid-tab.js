@@ -179,6 +179,8 @@
     });
     ui.onResize(el('preview'), function() { if (state.currentTab === 'testgrid') renderSoon(); });
     qlFill.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
+    // The estimate follows the machine's acceleration and speeds, once it has said them.
+    qlAccel.then(function() { if (rootAlive() && state.currentTab === 'testgrid') renderSoon(); });
     qlSpeed.onChange(function() { if (state.currentTab === 'testgrid') renderSoon(); });
     // Inches or mm for this tab's lengths: the preview's rulers and sizes follow.
     qlLength.onChange(function(tab) { if (tab === 'grid' && state.currentTab === 'testgrid') renderSoon(); });
@@ -245,7 +247,7 @@
             fixed(Math.max(v.beam, (job.edge.kind === 'cut' ? 2.6 : 1.1) * f.px)) + '" d="' + ui.pathData([job.edge.path]) + '"/>' : '');
       });
       note(job.cells.length + ' squares · ' + ui.lengthText(b.x1 - b.x0, 'grid') + ' × ' + ui.lengthText(b.y1 - b.y0, 'grid') + qlLength.unit('grid') +
-        ' · ' + ui.duration(core.runSeconds(job, v)) + (job.edge ? (job.edge.kind === 'cut' ? ' · cut out last' : ' · edge etched') : '') +
+        ' · ' + ui.duration(core.runSeconds(job, v, qlAccel.get())) + (job.edge ? (job.edge.kind === 'cut' ? ' · cut out last' : ' · edge etched') : '') +
         (job.missing.length ? ' · left out of the title: ' + job.missing.join(' ') : ''), job.missing.length);
     }
 

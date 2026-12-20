@@ -158,28 +158,9 @@ function makeQuickLaserGrid(text) {
     }
   }
 
-  var lengthOf = function(path) {
-    var n = 0;
-    for (var i = 1; i < path.length; i++) n += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-    return n;
-  };
-  function runSeconds(job, p) {
-    var mm = p.imperial ? 25.4 : 1, passes = Math.max(1, p.passes || 1), minutes = 0, travel = 0, at = null;
-    var go = function(paths, feed, times) {
-      paths.forEach(function(path) {
-        if (at) travel += Math.hypot(path[0].x - at.x, path[0].y - at.y) * times;
-        minutes += lengthOf(path) / (feed * mm) * times;
-        at = path[path.length - 1];
-      });
-    };
-    go(job.labels, p.labelFeed, 1);
-    var fill = text.fillSettings(p.fill);
-    job.cells.forEach(function(c) {
-      var over = text.overscanMm(fill, c.feed * mm);
-      go(c.paths.concat(c.sweeps.map(function(sweep) { var run = text.sweepRun(sweep, over); return [run.from].concat(run.moves); })), c.feed, passes);
-    });
-    if (job.edge) go([job.edge.path], job.edge.feed, job.edge.passes);
-    return (minutes + travel / 3000) * 60;
+  // Seconds its program takes. p: as gcode(). machine: as text.programSeconds.
+  function runSeconds(job, p, machine) {
+    return text.programSeconds(gcode(job, p), machine);
   }
 
   // job: from plan(). s: imperial, mode, fill, passes, beam (program units),

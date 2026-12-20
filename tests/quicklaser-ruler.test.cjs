@@ -182,18 +182,38 @@ test('what can not be made says why', () => {
   assert.ok(R.ruler({ ...rule, title: 'Shop' }, font).groups[0].lines.length > 3);
 });
 
-test('an outline font is filled, each number by itself', () => {
-  const job = R.ruler({ ...rule, front: edgeOf('in', { finest: 0, numbers: true }) }, outline), g = job.groups[0];
+test('an outline font is filled: a line of fill crosses every number in its row', () => {
+  const at = (fill) => R.ruler({ ...rule, fill, front: edgeOf('in', { finest: 0, numbers: true }) }, outline);
+  const job = at(undefined), g = job.groups[0];
   assert.strictEqual(g.lines.length, 7, 'only the ticks are lines');
-  assert.ok(g.shapes.length >= 7 && g.fill.length > 20);
-  // No sweep runs from one number to the next.
-  for (const sweep of g.fill) {
-    const xs = sweep.flat().map((q) => q.x);
-    assert.ok(Math.max(...xs) - Math.min(...xs) < 4, 'a sweep is one number wide');
-  }
+  assert.ok(g.shapes.length >= 7);
+  const across = (sweep) => { const xs = sweep.flat().map((q) => q.x); return Math.max(...xs) - Math.min(...xs); };
+  // Fill All Shapes at Once (the default): 0 to 6 are an inch apart, so a
+  // line through all seven runs more than 6 inches (152.4 mm), less a number.
+  assert.ok(g.fill.some((sweep) => across(sweep) > 150), 'a sweep runs 0 to 6');
+  // Fill Shapes Individually: as before, no sweep runs from one number to the next.
+  const each = at({ grouping: 'shape' }).groups[0];
+  for (const sweep of each.fill) assert.ok(across(sweep) < 4, 'a sweep is one number wide');
+  // Seven numbers 2.5 mm high, about 24 lines of 0.1 mm each, or one set of lines for them all.
+  assert.ok(each.fill.length > 7 * 20 && g.fill.length < 30, each.fill.length + ' and ' + g.fill.length + ' sweeps');
+  // The same is burned either way, near enough (each number's lines are
+  // centred on it, all at once on the lot).
+  const burnt = (gr) => gr.fill.flat().reduce((n, seg) => n + Math.hypot(seg[1].x - seg[0].x, seg[1].y - seg[0].y), 0);
+  assert.ok(Math.abs(burnt(g) / burnt(each) - 1) < 0.05, burnt(g) + ' mm against ' + burnt(each));
+  // The inch between numbers is crossed at rapid speed, on the line it runs along.
   const out = R.gcode(job, { imperial: false, beam: 0.1 });
   assert.ok(out.includes('(Fill: '));
+  let y = null, inLine = 0;
+  for (const m of out.matchAll(/^G0 X(-?[\d.]+) Y(-?[\d.]+)/gm)) { if (+m[2] === y) inLine++; y = +m[2]; }
+  assert.ok(inLine >= 6 * 20, inLine + ' rapids across gaps');
   assert.ok(R.runSeconds(job) > 0);
+  // On a machine that speeds up slowly, all at once is the quicker, and the
+  // estimate says so: no stop at each end of a short line in every number.
+  const slow = { x: 250, y: 250, rx: 6000, ry: 6000 };
+  const fast = { ...rule, feed: 6000, front: edgeOf('in', { finest: 0, numbers: true }) };
+  const together = R.runSeconds(R.ruler(fast, outline), undefined, slow);
+  const apart = R.runSeconds(R.ruler({ ...fast, fill: { grouping: 'shape' } }, outline), { grouping: 'shape' }, slow);
+  assert.ok(together < apart, together + ' s against ' + apart + ' s');
 });
 
 test('X0 Y0 where it is picked', () => {
@@ -312,9 +332,28 @@ test('a grid that can not be made says why', () => {
   says({ ...paper, numbers: 'count', cap: 0.2 }, /Number Height/);
 });
 
+test('numbers on four sides: no line of fill crosses the grid from one column to the other', () => {
+  const job = R.grid({ ...paper, numbers: 'count', sides: 'four', width: 200, height: 100, spacing: 10, every: 1 }, outline);
+  const numbers = job.groups.find((g) => g.name === 'Numbers');
+  assert.ok(numbers.fill.length > 50);
+  // The numbers along the front and back share lines, 10 mm apart; those
+  // up the sides are 200 mm apart, and don't.
+  let along = 0;
+  for (const sweep of numbers.fill) {
+    for (let i = 1; i < sweep.length; i++) {
+      const gap = Math.abs(sweep[i][0].x - sweep[i - 1][1].x);
+      assert.ok(gap < 60, 'a line jumps ' + gap + ' mm');
+      along++;
+    }
+  }
+  assert.ok(along > 20, 'the front and back numbers share lines');
+});
+
 test('passes and the time it takes', () => {
   const once = R.grid(paper, null), twice = R.grid({ ...paper, passes: 2 }, null);
-  near(R.runSeconds(twice), R.runSeconds(once) * 2);
+  // Twice the work, and the way back to the start between the passes.
+  const ratio = R.runSeconds(twice) / R.runSeconds(once);
+  assert.ok(ratio > 1.8 && ratio < 2.2, String(ratio));
   // 21 lines of 60 and 13 of 100 at 1500 mm a minute, and the way between them.
   assert.ok(R.runSeconds(once) > (21 * 60 + 13 * 100) / 1500 * 60);
   const g = R.gcode(twice, { imperial: false, beam: 0.1 });

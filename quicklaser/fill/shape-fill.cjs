@@ -68,8 +68,8 @@ function makeQuickLaserShapes(text) {
     var k = s.imperial ? 1 / 25.4 : 1, dp = s.imperial ? 4 : 3;
     var num = function(v) { var t = (v * k).toFixed(dp); return /^-0\.0+$/.test(t) ? t.slice(1) : t; };
     var passes = Math.max(1, Math.min(99, Math.floor(Number(s.passes) || 1)));
-    // Fill Shapes Individually takes each copy by itself; otherwise all the
-    // lines run right across the lot.
+    // Fill Shapes Individually takes each copy by itself; otherwise the
+    // lines run right across the lot, in runs (text.hatch).
     var groups = fill.grouping === 'shape' ? shapes.map(function(shape) { return [shape]; }) : [shapes];
     var sweeps = [];
     groups.forEach(function(group) {
@@ -89,7 +89,7 @@ function makeQuickLaserShapes(text) {
     var write = text.writer(out, num, s.feedRate, s.power), over = text.overscanMm(fill, s.feedRate / k);
     for (var pass = 1; pass <= passes; pass++) {
       if (passes > 1) out.push(text.comment('Pass ' + pass + ' of ' + passes));
-      sweeps.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift); write(run.from, run.moves); });
+      sweeps.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift, true); write(run.from, run.moves); });
     }
     return out.concat(lines.slice(end)).join('\n');
   }

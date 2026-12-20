@@ -91,11 +91,18 @@ function makeQuickLaserRuler(text) {
     };
   }
   // What is burned at one power: lines to follow, and the sweeps that fill
-  // letters (each piece of writing swept by itself, so no sweep runs the
-  // length of the work). shapes: the filled letters, for a picture of them.
+  // letters. shapes: the filled letters, for a picture of them.
   function group(name, power, feed, passes) { return { name: name, power: power, feed: feed, passes: passes, lines: [], fill: [], shapes: [] }; }
+  function hatching(p) {
+    var settings = text.fillSettings(p.fill);
+    return { settings: settings, apart: text.interval(settings), inset: (p.beam > 0 ? p.beam : 0.1) / 2 };
+  }
+  // Fill All Shapes at Once (the Fill Settings' default) sweeps the letters
+  // of a group together, in finish(): one line of fill crosses every number
+  // near it in its row (text.hatch). Fill Shapes Individually sweeps each
+  // piece of writing by itself, here.
   function placer(g, p) {
-    var settings = text.fillSettings(p.fill), apart = text.interval(settings), beam = p.beam > 0 ? p.beam : 0.1;
+    var h = hatching(p), alone = h.settings.grouping === 'shape';
     // turn: a quarter turn anticlockwise about its start, to read from front to back.
     return function(label, x, y, turn) {
       var move = function(path) { return path.map(function(q) { return turn ? { x: x - q.y, y: y + q.x } : { x: x + q.x, y: y + q.y }; }); };
@@ -103,7 +110,8 @@ function makeQuickLaserRuler(text) {
       if (!label.fill.length) return;
       var contours = label.fill.map(move);
       g.shapes.push.apply(g.shapes, contours);
-      g.fill.push.apply(g.fill, text.hatch(contours, apart, beam / 2, settings));
+      if (alone) g.fill.push.apply(g.fill, text.hatch(contours, h.apart, h.inset, h.settings));
+      else g.together = true;
     };
   }
 
@@ -142,6 +150,11 @@ function makeQuickLaserRuler(text) {
     var at = text.originOffset(p.origin || 'front-left', box.x1 - box.x0, box.y1 - box.y0);
     var mx = at.x + (p.offsetX || 0) - (box.x0 + box.x1) / 2, my = at.y + (p.offsetY || 0) - (box.y0 + box.y1) / 2;
     var pt = function(q) { return { x: q.x + mx, y: q.y + my }; }, move = function(path) { return path.map(pt); };
+    var h = hatching(p);
+    job.groups.forEach(function(g) {
+      if (g.together) g.fill = text.hatch(g.shapes, h.apart, h.inset, h.settings);
+      delete g.together;
+    });
     job.groups = job.groups.filter(function(g) { return g.lines.length || g.fill.length; });
     job.groups.forEach(function(g) {
       g.lines = g.lines.map(move);
@@ -388,29 +401,10 @@ function makeQuickLaserRuler(text) {
   }
 
   // ----------------------------- The program -----------------------------
-  var lengthOf = function(path) {
-    var n = 0;
-    for (var i = 1; i < path.length; i++) n += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-    return n;
-  };
-  // Seconds it takes, near enough to say. fill: the Fill settings.
-  function runSeconds(job, fill) {
-    var total = 0, at = null, settings = text.fillSettings(fill);
-    var go = function(paths, feed, times) {
-      var cut = 0, travel = 0;
-      paths.forEach(function(path) {
-        if (at) travel += Math.hypot(path[0].x - at.x, path[0].y - at.y);
-        cut += lengthOf(path);
-        at = path[path.length - 1];
-      });
-      if (feed > 0) total += (cut / feed + travel / 3000) * 60 * times;
-    };
-    job.groups.forEach(function(g) {
-      var over = text.overscanMm(settings, g.feed);
-      go(g.fill.map(function(sweep) { var run = text.sweepRun(sweep, over); return [run.from].concat(run.moves); }).concat(g.lines), g.feed, g.passes);
-    });
-    if (job.edge) go([job.edge.path], job.edge.feed, job.edge.passes);
-    return total;
+  // Seconds its program takes. fill: the Fill settings. machine: as
+  // text.programSeconds.
+  function runSeconds(job, fill, machine) {
+    return text.programSeconds(gcode(job, { imperial: false, beam: 0.1, fill: fill }), machine);
   }
 
   // job: from ruler() or grid(). s: imperial, beam (mm), fill (the Fill
@@ -443,7 +437,7 @@ function makeQuickLaserRuler(text) {
       var through = text.writer(out, num, feedOf(g.feed), g.power);
       for (var pass = 1; pass <= g.passes; pass++) {
         if (g.passes > 1) out.push(comment('Pass ' + pass + ' of ' + g.passes));
-        g.fill.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift); through(run.from, run.moves); });
+        g.fill.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift, true); through(run.from, run.moves); });
         g.lines.forEach(function(path) { through(path[0], path.slice(1)); });
       }
     });

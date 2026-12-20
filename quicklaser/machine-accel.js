@@ -13,7 +13,7 @@
         if (!rootAlive()) return;
         var settings = (fw && fw.settings) || {};
         var of = function(k) { var v = parseFloat(settings[k] && settings[k].value); return v > 0 ? v : 0; };
-        found = { x: of('120'), y: of('121') };
+        found = { x: of('120'), y: of('121'), rx: of('110'), ry: of('111'), jd: of('11') };
         waiting.splice(0).forEach(function(fn) { fn(found); });
       });
       return out;
