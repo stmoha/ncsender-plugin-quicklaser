@@ -184,6 +184,8 @@
       });
       var here = function() { return state.currentTab === t.key; };
       ui.onResize(el('preview'), function() { if (here()) renderSoon(); });
+      // The estimate follows the machine's acceleration and speeds, once it has said them.
+      qlAccel.then(function() { if (rootAlive() && here()) renderSoon(); });
       qlFill.onChange(function() { if (here()) renderSoon(); });
       qlSpeed.onChange(function() { if (here()) renderSoon(); });
       // Inches or mm for this tab's lengths: the preview's rulers and sizes follow.
@@ -240,7 +242,7 @@
             (job.edge ? line([job.edge.path], job.edge.kind === 'cut' ? '#160500' : '#7a2418', job.edge.kind === 'cut' ? 2.6 : 1.1) : '');
         });
         note(t.says(job) + ' · ' + ui.lengthText(b.x1 - b.x0, t.key) + ' × ' + ui.lengthText(b.y1 - b.y0, t.key) + qlLength.unit(t.key) +
-          ' · ' + ui.duration(core.runSeconds(job, v.fill)) + (job.edge ? (job.edge.kind === 'cut' ? ' · cut out last' : ' · edge etched') : '') +
+          ' · ' + ui.duration(core.runSeconds(job, v.fill, qlAccel.get())) + (job.edge ? (job.edge.kind === 'cut' ? ' · cut out last' : ' · edge etched') : '') +
           (job.notes.length ? ' · ' + job.notes.join('; ') : ''), job.notes.length);
       }
 

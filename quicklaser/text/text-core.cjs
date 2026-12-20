@@ -572,19 +572,82 @@ function makeQuickLaserText() {
     }
     return out;
   }
-  // The sweeps that fill the contours, front to back, at the Scan Angle;
-  // Cross-Hatch then does it all again at right angles.
+  // A line of fill runs through every shape in its row, but never jumps
+  // more than JOIN_GAP (mm): crossing that much on every line takes longer
+  // than turning back (the columns of numbers either side of a grid). Where
+  // it would, the part beyond is a run of its own, which the parts of the
+  // next lines in line with it carry on. rows: from level(). Returns the
+  // runs' sweeps, each run whole, the nearest next, from whichever end of
+  // its first or last line is nearest.
+  var JOIN_GAP = 50;
+  function runs(rows, apart, bidirectional) {
+    var lanes = [], open = [];
+    rows.forEach(function(row) {
+      var y = row[0][0].y, parts = [[row[0]]];
+      for (var i = 1; i < row.length; i++) {
+        if (Math.abs(row[i][0].x - row[i - 1][1].x) > JOIN_GAP) parts.push([row[i]]);
+        else parts[parts.length - 1].push(row[i]);
+      }
+      // Only runs that had a line just before this one go on.
+      open = open.filter(function(lane) { return y - lane.y < apart * 1.5; });
+      var taken = [];
+      parts.forEach(function(part) {
+        var x0 = Infinity, x1 = -Infinity;
+        part.forEach(function(seg) { x0 = Math.min(x0, seg[0].x, seg[1].x); x1 = Math.max(x1, seg[0].x, seg[1].x); });
+        var lane = null;
+        open.forEach(function(l) {
+          if (taken.indexOf(l) < 0 && !lane && x0 <= l.x1 + JOIN_GAP && x1 >= l.x0 - JOIN_GAP) lane = l;
+        });
+        if (!lane) { lane = { sweeps: [] }; lanes.push(lane); open.push(lane); }
+        lane.sweeps.push(part);
+        lane.x0 = x0; lane.x1 = x1; lane.y = y;
+        taken.push(lane);
+      });
+    });
+    if (lanes.length < 2) return lanes.length ? lanes[0].sweeps : [];
+    // A run as it would be taken: from its back, and (when fill goes both
+    // ways) every line turned round, which keeps them going both ways.
+    var taken = function(lane, back, turned) {
+      var sweeps = back ? lane.sweeps.slice().reverse() : lane.sweeps;
+      return turned ? sweeps.map(function(sw) { return sw.slice().reverse().map(function(seg) { return [seg[1], seg[0]]; }); }) : sweeps;
+    };
+    // Where it starts, taken that way.
+    var entry = function(lane, back, turned) {
+      var sw = lane.sweeps[back ? lane.sweeps.length - 1 : 0];
+      return turned ? sw[sw.length - 1][1] : sw[0][0];
+    };
+    var ways = bidirectional ? [[false, false], [false, true], [true, false], [true, true]] : [[false, false], [true, false]];
+    var out = [], at = null, left = lanes.slice();
+    while (left.length) {
+      var best = 0, way = ways[0], far = Infinity;
+      if (at) {
+        left.forEach(function(lane, k) {
+          ways.forEach(function(w) {
+            var first = entry(lane, w[0], w[1]), d = Math.hypot(first.x - at.x, first.y - at.y);
+            if (d < far - 1e-9) { far = d; best = k; way = w; }
+          });
+        });
+      }
+      var sweeps = taken(left.splice(best, 1)[0], way[0], way[1]);
+      out.push.apply(out, sweeps);
+      var end = sweeps[sweeps.length - 1];
+      at = end[end.length - 1][1];
+    }
+    return out;
+  }
+  // The sweeps that fill the contours, front to back, at the Scan Angle (in
+  // runs: see runs()); Cross-Hatch then does it all again at right angles.
   function hatch(contours, apart, inset, fill) {
     if (!contours.length) return [];
     var angles = [(fill && fill.scanAngle) || 0];
     if (fill && fill.crossHatch) angles.push(angles[0] + 90);
-    var out = [];
+    var out = [], both = !fill || fill.bidirectional !== false;
     angles.forEach(function(angle) {
       var rad = angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
       // Turned so the lines are level, filled, and turned back.
       var turn = function(p, way) { return { x: p.x * cos + p.y * sin * way, y: p.y * cos - p.x * sin * way }; };
       var level_ = contours.map(function(path) { return path.map(function(p) { return turn(p, 1); }); });
-      level(level_, apart, inset, !fill || fill.bidirectional !== false).forEach(function(sweep) {
+      runs(level(level_, apart, inset, both), apart, both).forEach(function(sweep) {
         out.push(sweep.map(function(seg) { return [turn(seg[0], -1), turn(seg[1], -1)]; }));
       });
     });
@@ -594,8 +657,14 @@ function makeQuickLaserText() {
   // not. over (mm) runs the head past both ends with the beam off, so that
   // it is up to speed when it burns. shift (mm, the Scanning Offset at this
   // speed) sends the whole sweep that much further on the way it is going,
-  // so that the burn lands where it is drawn.
-  function sweepRun(sweep, over, shift) {
+  // so that the burn lands where it is drawn. fast: a gap between burns
+  // that is more than RAPID_GAP longer than the overscan at each end of it
+  // is crossed at rapid speed (rapid: true), as a G0 in line with the
+  // sweep: the head runs over past the burn before it, rapids, and is at
+  // speed again over before the next. The Alignment Test leaves it out, so
+  // that its bars are burned as they always have been.
+  var RAPID_GAP = 3;
+  function sweepRun(sweep, over, shift, fast) {
     var a = sweep[0][0], b = sweep[0][1], z = sweep[sweep.length - 1][1];
     var length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     var ux = (b.x - a.x) / length, uy = (b.y - a.y) / length;
@@ -604,12 +673,28 @@ function makeQuickLaserText() {
     var moves = [];
     if (over > 0) moves.push(at(a, false));
     sweep.forEach(function(seg, i) {
-      if (i) moves.push(at(seg[0], false));
+      if (i) {
+        var end = sweep[i - 1][1], gap = Math.hypot(seg[0].x - end.x, seg[0].y - end.y);
+        if (fast && gap > 2 * over + RAPID_GAP) {
+          if (over > 0) moves.push({ x: end.x + dx + sx, y: end.y + dy + sy, burn: false });
+          moves.push({ x: seg[0].x - dx + sx, y: seg[0].y - dy + sy, burn: false, rapid: true });
+        }
+        moves.push(at(seg[0], false));
+      }
       moves.push(at(seg[1], true));
     });
     if (over > 0) moves.push({ x: z.x + dx + sx, y: z.y + dy + sy, burn: false });
     return { from: over > 0 ? { x: a.x - dx + sx, y: a.y - dy + sy } : { x: a.x + sx, y: a.y + sy }, moves: moves };
   }
+  // A sweep as the program runs it (fast), as paths: a new one after each
+  // rapid, so that a time estimate counts the rapid as a move between paths.
+  function runPaths(sweep, over) {
+    var run = sweepRun(sweep, over, 0, true), paths = [[run.from]];
+    run.moves.forEach(function(m) { if (m.rapid) paths.push([m]); else paths[paths.length - 1].push(m); });
+    return paths;
+  }
+  // Every sweep of a fill, as runPaths.
+  function fillPaths(sweeps, over) { return [].concat.apply([], sweeps.map(function(sweep) { return runPaths(sweep, over); })); }
   // "Scanning Offset: 1.2mm" for a program's header; '' with none.
   function scanWords(shift, imperial) {
     if (!shift) return '';
@@ -636,8 +721,8 @@ function makeQuickLaserText() {
   function build(paragraphs, getFont, opts) {
     var set = layout(paragraphs, getFont, opts);
     var beam = opts.beam > 0 ? opts.beam : 0.1, settings = fillSettings(opts.fill), apart = interval(settings);
-    // groups: the filled contours, as each is swept in one go.
-    var groups = [], lines = [], shapes = [], extent = [];
+    // pieces: the filled letters, each a list of contours.
+    var pieces = [], lines = [], shapes = [], extent = [];
     set.lines.forEach(function(line) {
       // For a sense of the work before it is done.
       if (line.fill.length) {
@@ -645,14 +730,13 @@ function makeQuickLaserText() {
         var tall = Math.max.apply(null, b.map(function(x) { return x.y1; })) - Math.min.apply(null, b.map(function(x) { return x.y0; }));
         if (tall / apart > 20000) throw new Error('The fill would take too many lines: use fewer Lines per Inch or smaller text.');
       }
-      if (settings.grouping === 'shape') groups.push.apply(groups, line.shapes);
+      pieces.push.apply(pieces, line.shapes);
       shapes.push.apply(shapes, line.fill);
       lines.push.apply(lines, unionOutline(line.outline));
       lines.push.apply(lines, line.strokes);
       extent.push.apply(extent, line.fill.concat(line.outline, line.strokes));
     });
     if (!extent.length) return { fill: [], lines: [], shapes: [], box: null, missing: set.missing };
-    if (settings.grouping === 'all') groups = [shapes];
     var bounds = function(paths) {
       return paths.map(box).reduce(function(m, b) {
         return { x0: Math.min(m.x0, b.x0), y0: Math.min(m.y0, b.y0), x1: Math.max(m.x1, b.x1), y1: Math.max(m.y1, b.y1) };
@@ -669,8 +753,9 @@ function makeQuickLaserText() {
     var cX = at.x + (opts.offsetX || 0), cY = at.y + (opts.offsetY || 0);
     // Filled where the letters have landed: the Scan Angle is the machine's,
     // however the text is turned.
-    var fill = [];
-    groups.forEach(function(group) { fill.push.apply(fill, hatch(group.map(move), apart, beam / 2, settings)); });
+    // Each letter by itself, or all together.
+    var fill = [], placed = pieces.map(function(piece) { return piece.map(move); });
+    (settings.grouping === 'shape' ? placed : [[].concat.apply([], placed)]).forEach(function(group) { fill.push.apply(fill, hatch(group, apart, beam / 2, settings)); });
     return {
       // fill: sweeps. shapes: the filled letters' outlines, for a picture of them.
       fill: fill, lines: lines.map(move), shapes: shapes.map(move), missing: set.missing,
@@ -688,21 +773,96 @@ function makeQuickLaserText() {
     return '(' + plain.replace(/\(/g, '[').replace(/\)/g, ']') + ')';
   }
 
-  // Seconds the beam spends on the paths and moving between them.
-  function runSeconds(job, feedMm, passes, fill) {
-    var cut = 0, travel = 0, at = null, over = overscanMm(fillSettings(fill), feedMm);
-    job.fill.map(function(sweep) { var run = sweepRun(sweep, over); return [run.from].concat(run.moves); }).concat(job.lines).forEach(function(path) {
-      if (at) travel += Math.hypot(path[0].x - at.x, path[0].y - at.y);
-      for (var i = 1; i < path.length; i++) cut += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-      at = path[path.length - 1];
+  // ----------------------------- How long -----------------------------
+  // What a machine that has not said is taken to do: 500 mm/s² (the figure
+  // Fill Settings' advice is explained with), rapids at 3000 mm/min or the
+  // fastest F in the program (a G0 is never slower than a G1 the machine
+  // takes), no cap on a G1's F, and grblHAL's default junction deviation ($11).
+  var MACHINE = { accel: 500, rapid: 3000, junction: 0.01 };
+  // machine: what the machine said, as machine-accel.js has it: x and y
+  // ($120, $121, mm/s²), rx and ry ($110, $111, mm/min), jd ($11, mm); 0
+  // or missing for what it didn't say.
+  function machineOf(m) {
+    m = m || {};
+    var or = function(v, other) { return v > 0 ? v : other; };
+    var ax = or(m.x, or(m.y, MACHINE.accel)), ay = or(m.y, ax);
+    var rx = or(m.rx, or(m.ry, MACHINE.rapid)), ry = or(m.ry, rx);
+    // capped: the machine gave its max rates, which hold a G1 back too.
+    return { ax: ax, ay: ay, rx: rx, ry: ry, capped: m.rx > 0 || m.ry > 0, jd: or(m.jd, MACHINE.junction) };
+  }
+  // Seconds a program takes, worked out as grblHAL's planner runs it: each
+  // straight move speeds up and slows down at the acceleration its axes
+  // allow, at most to its F (a G0 to the axes' max rate), and goes through a
+  // corner no faster than the junction deviation lets it, so a fill line
+  // that turns back stops. Moves in line run on at the slower one's speed:
+  // in laser mode an S or a G0 between them doesn't stop the head. Only G0
+  // and G1 (X Y) are counted, in G20 or G21; nothing else in a QuickLaser
+  // laser program moves the head.
+  function programSeconds(program, machine) {
+    var m = machineOf(machine);
+    var scale = 1, feed = 0, fastest = 0, x = 0, y = 0, moves = [];
+    String(program).split('\n').forEach(function(line) {
+      var code = line.replace(/\(.*?\)|;.*$/g, '').toUpperCase();
+      if (/\bG20\b/.test(code)) scale = 25.4;
+      if (/\bG21\b/.test(code)) scale = 1;
+      var g = /\bG0*([01])(?!\d)/.exec(code), f = /F(-?[\d.]+)/.exec(code);
+      if (f) { feed = parseFloat(f[1]) * scale; fastest = Math.max(fastest, feed); }
+      if (!g) return;
+      var X = /X(-?[\d.]+)/.exec(code), Y = /Y(-?[\d.]+)/.exec(code);
+      var nx = X ? parseFloat(X[1]) * scale : x, ny = Y ? parseFloat(Y[1]) * scale : y;
+      var length = Math.hypot(nx - x, ny - y);
+      if (length > 1e-9) {
+        var ux = (nx - x) / length, uy = (ny - y) / length;
+        // The most each axis allows, along this move.
+        var most = function(vx, vy) { return Math.min(ux ? vx / Math.abs(ux) : Infinity, uy ? vy / Math.abs(uy) : Infinity); };
+        var top = most(m.rx, m.ry) / 60;
+        moves.push({ length: length, ux: ux, uy: uy, accel: most(m.ax, m.ay), rapid: g[1] === '0', v: g[1] === '0' ? top : m.capped ? Math.min(top, feed / 60) : feed / 60 });
+      }
+      x = nx; y = ny;
     });
-    return feedMm > 0 ? (cut / feedMm + travel / 3000) * 60 * Math.max(1, passes || 1) : 0;
+    var n = moves.length, entry = [];
+    if (!n) return 0;
+    if (!m.capped) moves.forEach(function(mv) { if (mv.rapid) mv.v = Math.max(mv.v, fastest / 60); });
+    // The fastest each move may start: grbl's junction speed.
+    entry[0] = 0;
+    for (var i = 1; i < n; i++) {
+      var a = moves[i - 1], b = moves[i], cos = -(a.ux * b.ux + a.uy * b.uy), most2;
+      if (cos > 0.999999) most2 = 0;
+      else if (cos < -0.999999) most2 = Infinity;
+      else {
+        var half = Math.sqrt(0.5 * (1 - cos));
+        most2 = Math.min(a.accel, b.accel) * m.jd * half / (1 - half);
+      }
+      entry[i] = Math.sqrt(Math.min(most2, a.v * a.v, b.v * b.v));
+    }
+    entry[n] = 0;
+    // Each move can only slow to what the next allows, and speed up from
+    // what the last ended at.
+    for (i = n - 1; i >= 0; i--) entry[i] = Math.min(entry[i], Math.sqrt(entry[i + 1] * entry[i + 1] + 2 * moves[i].accel * moves[i].length));
+    for (i = 0; i < n; i++) entry[i + 1] = Math.min(entry[i + 1], Math.sqrt(entry[i] * entry[i] + 2 * moves[i].accel * moves[i].length));
+    var seconds = 0;
+    moves.forEach(function(mv, k) {
+      var v0 = entry[k], v1 = entry[k + 1], acc = mv.accel;
+      if (!(mv.v > 0)) return;
+      // Up to the top speed this move reaches, and down again.
+      var peak = Math.min(mv.v, Math.sqrt((2 * acc * mv.length + v0 * v0 + v1 * v1) / 2));
+      var up = (peak * peak - v0 * v0) / (2 * acc), down = (peak * peak - v1 * v1) / (2 * acc);
+      seconds += (peak - v0) / acc + (peak - v1) / acc + Math.max(0, mv.length - up - down) / peak;
+    });
+    return seconds;
+  }
+
+  // Seconds the program for this text takes. machine: as programSeconds.
+  function runSeconds(job, feedMm, passes, fill, machine) {
+    if (!(feedMm > 0)) return 0;
+    return programSeconds(gcode(job, { imperial: false, feedRate: feedMm, power: 1, passes: passes, beam: 0.1, fill: fill }), machine);
   }
 
   // Writes moves into out: rapid to from, then through moves, burning each
   // unless it says burn: false. The first move takes the feed; S, which is
   // power from the M4 before it, is written when it changes, S0 crossing a
-  // gap without burning.
+  // gap without burning. A move that says rapid: true is a G0 (in laser
+  // mode the beam is off for it), after which G1 keeps its F.
   function writer(out, num, feed, power) {
     var feedDue = true, sNow = power;
     var at = function(p) { return 'X' + num(p.x) + ' Y' + num(p.y); };
@@ -712,6 +872,7 @@ function makeQuickLaserText() {
       moves.forEach(function(m) {
         var to = at(m), s = m.burn === false ? 0 : power;
         if (to === last) return;
+        if (m.rapid) { out.push('G0 ' + to); last = to; return; }
         out.push('G1 ' + to + (feedDue ? ' F' + feed : '') + (s !== sNow ? ' S' + s : ''));
         feedDue = false;
         sNow = s;
@@ -749,7 +910,7 @@ function makeQuickLaserText() {
     for (var pass = 1; pass <= passes; pass++) {
       if (passes > 1) out.push(comment('Pass ' + pass + ' of ' + passes));
       // Engrave first, then the lines.
-      job.fill.forEach(function(sweep) { var run = sweepRun(sweep, over, shift); through(run.from, run.moves); });
+      job.fill.forEach(function(sweep) { var run = sweepRun(sweep, over, shift, true); through(run.from, run.moves); });
       job.lines.forEach(function(path) { through(path[0], path.slice(1)); });
     }
     out.push('M5 ; Laser off');
@@ -763,8 +924,8 @@ function makeQuickLaserText() {
     FONTS: FONTS, DEFAULTS: DEFAULTS, fontInfo: fontInfo, fontFile: fontFile,
     strokeFont: strokeFont, outlineFont: outlineFont, flattenPath: flattenPath, thicken: thicken,
     paragraphsFromDelta: paragraphsFromDelta, layout: layout, unionOutline: unionOutline, hatch: hatch,
-    originOffset: originOffset, build: build, gcode: gcode, comment: comment, runSeconds: runSeconds,
-    FILL: FILL, fillSettings: fillSettings, fillWords: fillWords, interval: interval, apartFor: apartFor, lpiFor: lpiFor, overscanMm: overscanMm, sweepRun: sweepRun, writer: writer,
+    originOffset: originOffset, build: build, gcode: gcode, comment: comment, runSeconds: runSeconds, programSeconds: programSeconds, MACHINE: MACHINE,
+    FILL: FILL, fillSettings: fillSettings, fillWords: fillWords, interval: interval, apartFor: apartFor, lpiFor: lpiFor, overscanMm: overscanMm, sweepRun: sweepRun, fillPaths: fillPaths, JOIN_GAP: JOIN_GAP, writer: writer,
     accelAlong: accelAlong, fillAccel: fillAccel, overscanNeeded: overscanNeeded, speedAfter: speedAfter, overscanAdvice: overscanAdvice,
     scanTable: scanTable, scanSame: scanSame, scanOffsetFor: scanOffsetFor, scanWith: scanWith, scanWords: scanWords, scanLightBurn: scanLightBurn
   };

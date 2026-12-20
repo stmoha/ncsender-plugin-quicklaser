@@ -72,7 +72,7 @@ function dialog() {
     '\n<style>\n' + read('quicklaser/laser-only.css') + read('quicklaser/text/text-tab.css') + read('quicklaser/grid/grid-tab.css') + read('quicklaser/art/art-tab.css') + read('quicklaser/ruler/ruler-tab.css') +
       read('quicklaser/fill/fill-card.css') + read('quicklaser/material/material-card.css') + unitSwitchCss() + read('quicklaser/power/power-percent.css') + '</style>', 'dialog <script>');
   html = insertBefore(html, '\n  init();\n})();\n',
-    '\n' + read('quicklaser/laser-only.js') +
+    '\n' + read('quicklaser/laser-only.js') + read('quicklaser/cutter/cutter-laser.js') +
     '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ', QL_ID = ' + JSON.stringify(info.id) + ';\n' +
     read('quicklaser/units/unit-switch.global.js') + read('quicklaser/speed/speed-units.js') + read('quicklaser/units/length-units.js') +
     read('quicklaser/material/laser-feeds.global.js') + read('quicklaser/laser-spindle.js') + read('quicklaser/machine-accel.js') +

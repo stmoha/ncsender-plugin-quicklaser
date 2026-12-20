@@ -100,7 +100,7 @@ test('what the laser-only styles hide is still there to hide', () => {
   const source = read('config.html'), css = read('quicklaser/laser-only.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(html.includes(read('quicklaser/laser-only.css')));
   for (const [, name] of css.matchAll(/\.(qc-[\w-]+)/g)) {
-    assert.match(source, new RegExp('class(Name)?="[^"]*\\b' + name + '\\b|classList\\.\\w+\\(\'' + name + '\''), name);
+    assert.match(source, new RegExp('class(Name)?="[^"]*\\b' + name + '\\b|classList\\.\\w+\\(\'' + name + '\'|className = \'[^\']*\\b' + name + '\\b'), name);
   }
 });
 

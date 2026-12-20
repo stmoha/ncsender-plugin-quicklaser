@@ -605,19 +605,9 @@ function makeQuickLaserArt(text) {
     return { layers: layers, box: { x0: X - w / 2, y0: Y - h / 2, x1: X + w / 2, y1: Y + h / 2 } };
   }
 
-  // Seconds it takes, near enough to say.
-  function runSeconds(job, fill) {
-    var total = 0, at = null, settings = text.fillSettings(fill);
-    job.layers.forEach(function(layer) {
-      var cut = 0, travel = 0, over = text.overscanMm(settings, layer.feed);
-      layer.fill.map(function(sweep) { var run = text.sweepRun(sweep, over); return [run.from].concat(run.moves); }).concat(layer.lines).forEach(function(path) {
-        if (at) travel += Math.hypot(path[0].x - at.x, path[0].y - at.y);
-        for (var i = 1; i < path.length; i++) cut += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-        at = path[path.length - 1];
-      });
-      if (layer.feed > 0) total += (cut / layer.feed + travel / 3000) * 60 * layer.passes;
-    });
-    return total;
+  // Seconds its program takes. machine: as text.programSeconds.
+  function runSeconds(job, fill, machine) {
+    return text.programSeconds(gcode(job, { imperial: false, beam: 0.1, fill: fill }), machine);
   }
 
   // ----------------------------- The program -----------------------------
@@ -657,7 +647,7 @@ function makeQuickLaserArt(text) {
       // its times before the next, so what is inside is through first.
       for (var pass = 1; pass <= (l.fill.length ? l.passes : 0); pass++) {
         if (l.passes > 1) out.push(comment('Pass ' + pass + ' of ' + l.passes));
-        l.fill.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift); through(run.from, run.moves); });
+        l.fill.forEach(function(sweep) { var run = text.sweepRun(sweep, over, shift, true); through(run.from, run.moves); });
       }
       l.lines.forEach(function(path) {
         for (var again = 0; again < l.passes; again++) through(path[0], path.slice(1));

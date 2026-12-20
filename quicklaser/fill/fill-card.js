@@ -55,7 +55,7 @@
         '<div class="ql-radios" role="radiogroup" aria-label="What is filled together">' +
           choice('all', 'Fill All Shapes at Once') + choice('shape', 'Fill Shapes Individually') +
         '</div>' +
-        '<p class="qc-mode-hint">A shape is one letter of text, or one copy in a pattern. Test Grid squares are always filled one at a time.</p>' +
+        '<p class="qc-mode-hint">At once, each line runs through everything in its row up to 50 mm apart, crossing a gap wider than the overscan at each side and 3 mm more at rapid speed, with the beam off. What is further away is filled as a run of its own. A shape is one letter of text, one number on a ruler or grid, or one copy in a pattern. Test Grid squares are always filled one at a time.</p>' +
         '<div class="ql-actions"><button type="button" class="ql-btn" id="ql-fill-reset">Reset to Default</button>' +
           '<button type="button" class="ql-btn ql-primary" id="ql-fill-done">Done</button></div>' +
       '</div>';

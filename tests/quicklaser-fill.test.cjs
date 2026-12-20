@@ -142,6 +142,112 @@ test('one sweep runs past both ends and over its gaps with the beam off', () => 
   assert.deepEqual(T.sweepRun([[{ x: 4, y: 0 }, { x: 0, y: 0 }]], 1).from, { x: 5, y: 0 });
 });
 
+test('how long a program takes: speeding up, slowing down and corners, as grblHAL plans them', () => {
+  const sec = (g, m) => T.programSeconds('G21\n' + g, m);
+  const close = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-4, why + ': ' + a + ' is not ' + b);
+  // 100 mm at F6000 (100 mm/s), 500 mm/s²: 0.2 s and 10 mm up, 0.2 s and
+  // 10 mm down, 80 mm at 100 mm/s in 0.8 s: 1.2 s.
+  close(sec('G1 X100 F6000'), 1.2, 'up, along and down');
+  // 10 mm never gets there: up to sqrt(500 x 10) = 70.711 mm/s and down, 2 x 70.711 / 500.
+  close(sec('G1 X10 F6000'), 2 * Math.sqrt(5000) / 500, 'too short to reach the feed');
+  // Turning back stops the head: twice 1.2 s.
+  close(sec('G1 X100 F6000\nG1 X0'), 2.4, 'there and back');
+  // In line, a new S (the beam off, then on) doesn't stop it: as the one move.
+  close(sec('G1 X50 F6000 S0\nG1 X100 S100'), 1.2, 'in line');
+  // A rapid, at 3000 mm/min (50 mm/s) when the machine hasn't said: 0.1 s
+  // and 2.5 mm each end, 95 mm in 1.9 s.
+  close(sec('G0 X100'), 2.1, 'a rapid');
+  // In inches: 1 in at 60 in/min is 25.4 mm at 25.4 mm/s; 0.0508 s and
+  // 0.64516 mm each end, 24.10968 mm in 0.94920 s.
+  close(T.programSeconds('G20\nG1 X1 F60'), 2 * 25.4 / 500 + (25.4 - 25.4 * 25.4 / 500) / 25.4, 'in inches');
+  // A square corner, junction deviation 0.01: v² = 500 x 0.01 x s / (1 - s),
+  // s = sin 45° = 0.70711, so 3.4744 mm/s through it. Each side: up 0.2 s,
+  // down from 100 to 3.4744 in 0.19305 s over 9.98793 mm, and 80.01207 mm at 100.
+  const v = Math.sqrt(500 * 0.01 * Math.SQRT1_2 / (1 - Math.SQRT1_2));
+  const side = 0.2 + (100 - v) / 500 + (100 - 10 - (100 * 100 - v * v) / 1000) / 100;
+  close(sec('G1 X100 F6000\nG1 Y100'), 2 * side, 'a corner');
+  // The machine's own: Y at 250 mm/s² holds a diagonal to 250 / 0.70711 =
+  // 353.553 mm/s² along it: 0.28284 s and 14.1421 mm each end, 113.137 mm at 100 mm/s.
+  const m = { x: 500, y: 250, rx: 12000, ry: 12000, jd: 0.01 };
+  close(sec('G1 X100 Y100 F6000', m), 2 * 100 / (250 / Math.SQRT1_2) + (Math.hypot(100, 100) - 100 * 100 / (250 / Math.SQRT1_2)) / 100, 'the slower axis');
+  // Its max rates hold a G1 back: 3000 mm/min on X makes F6000 a 3000.
+  close(sec('G1 X100 F6000', { x: 500, rx: 3000, ry: 3000 }), 2.1, 'held to the max rate');
+  // And a G0 runs at them: 12000 mm/min is 200 mm/s, 0.4 s and 40 mm each end, 20 mm in 0.1 s.
+  close(sec('G0 X100', m), 0.9, 'a rapid at the machine\'s rate');
+  // With no rates from the machine, a G0 is as fast as the fastest F: the
+  // rapid back along a 100 mm line at F6000 takes 1.2 s, like the line.
+  close(sec('G1 X100 F6000\nG0 X0'), 2.4, 'a rapid at least the feed');
+  assert.equal(T.programSeconds('(nothing)\nM5'), 0);
+});
+
+test('filled at once: a line runs through shapes near it in its row, and no further', () => {
+  // A 10 mm square with its front left corner at x, y.
+  const sq = (x, y) => [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 10 }, { x, y: y + 10 }];
+  const fill = T.fillSettings({ lpi: 25.4 });   // lines 1 mm apart: 11 a square, 0 to 10
+  const sweeps = (shapes, f = fill) => T.hatch(shapes, 1, 0, f);
+  const xs = (sweep) => sweep.flat().map((q) => Math.round(q.x));
+  assert.equal(T.JOIN_GAP, 50);
+  // 40 mm apart: each of the 11 lines runs through both.
+  const near = sweeps([sq(0, 0), sq(50, 0)]);
+  assert.equal(near.length, 11);
+  assert.deepEqual(xs(near[0]), [0, 10, 50, 60]);
+  // 60 apart: the left square's 11 lines, then the right's, each line
+  // the other way from the one before.
+  const far = sweeps([sq(0, 0), sq(70, 0)]);
+  assert.equal(far.length, 22);
+  for (const sweep of far) { const x = xs(sweep); assert.ok(Math.max(...x) - Math.min(...x) <= 10, 'one square at a time'); }
+  assert.ok(far.slice(0, 11).every((sw) => sw[0][0].x < 20) && far.slice(11).every((sw) => sw[0][0].x > 60));
+  for (let i = 1; i < far.length; i++) if (i !== 11) assert.notEqual(far[i][0][0].x < far[i][0][1].x, far[i - 1][0][0].x < far[i - 1][0][1].x, 'both ways, line ' + i);
+  // A run is taken from whichever end is nearer. A (0 to 10 deep: its
+  // lines at 0 to 9, as 10 is its edge), then C above it (20 to 30),
+  // which ends at y 30; B, 60 to the right and 30 deep, is then nearer by
+  // its back, and is filled from the back down, from the end of its back line nearer C.
+  const three = sweeps([sq(0, 0), [{ x: 70, y: 0 }, { x: 80, y: 0 }, { x: 80, y: 30 }, { x: 70, y: 30 }], sq(0, 20)]);
+  const ys = three.map((sw) => Math.round(sw[0][0].y)), bx = three.map((sw) => sw[0][0].x > 60);
+  assert.deepEqual(ys.slice(0, 10), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 'A first');
+  assert.ok(bx.slice(0, 21).every((x) => !x), 'then C');
+  assert.equal(ys[21], 30, 'B from its back');
+  assert.equal(Math.round(three[21][0][0].x), 70, 'at its end nearer C');
+  assert.equal(ys[ys.length - 1], 0);
+  assert.ok(bx.slice(22).every((x) => x));
+  // One way only: the lines keep their way, back to front or not.
+  const one = sweeps([sq(0, 0), sq(70, 0)], { ...fill, bidirectional: false });
+  assert.ok(one.every((sw) => sw[0][0].x < sw[0][1].x));
+  // The columns either side of a grid, with a row along the front that
+  // touches both: the front row's lines run right across; above it, each
+  // column is a run of its own.
+  const grid = [sq(0, 0), sq(40, 0), sq(80, 0), sq(120, 0), sq(160, 0), sq(0, 20), sq(160, 20)];
+  const g = sweeps(grid);
+  for (const sweep of g) for (let i = 1; i < sweep.length; i++) assert.ok(Math.abs(sweep[i][0].x - sweep[i - 1][1].x) <= 50, 'no jump over 50 mm');
+  assert.ok(g.filter((sw) => Math.max(...xs(sw)) - Math.min(...xs(sw)) === 170).length >= 10, 'the front row runs right across');
+});
+
+test('a gap wider than the overscan each side and 3 mm is crossed at rapid speed', () => {
+  const sweep = [[{ x: 0, y: 0 }, { x: 4, y: 0 }], [{ x: 10, y: 0 }, { x: 14, y: 0 }]];
+  // 6 mm apart, over 1: 6 > 1 + 1 + 3, so out to 4 + 1 = 5 dark, G0 to
+  // 10 - 1 = 9, then up to speed dark to 10.
+  const run = T.sweepRun(sweep, 1, 0, true);
+  assert.deepEqual(run.moves.map((m) => [m.x, m.burn, !!m.rapid]),
+    [[0, false, false], [4, true, false], [5, false, false], [9, false, true], [10, false, false], [14, true, false], [15, false, false]]);
+  // Without fast (the Alignment Test), or a gap not that wide: across at the feed.
+  assert.ok(!T.sweepRun(sweep, 1, 0).moves.some((m) => m.rapid));
+  assert.ok(!T.sweepRun(sweep, 1.5, 0, true).moves.some((m) => m.rapid), '6 is not more than 1.5 + 1.5 + 3');
+  // No overscan: straight to the next burn.
+  assert.deepEqual(T.sweepRun(sweep, 0, 0, true).moves.map((m) => [m.x, m.burn, !!m.rapid]),
+    [[4, true, false], [10, false, true], [10, false, false], [14, true, false]]);
+  // The Scanning Offset moves the rapid with the rest: 0.5 on.
+  assert.deepEqual(T.sweepRun(sweep, 1, 0.5, true).moves.filter((m) => m.rapid).map((m) => m.x), [9.5]);
+  // Written as a G0 in line, the beam off, F kept: G1 after it needs no F.
+  const out = [], num = (v) => v.toFixed(3);
+  T.writer(out, num, 1200, 300)(run.from, run.moves);
+  assert.deepEqual(out, ['G0 X-1.000 Y0.000', 'G1 X0.000 Y0.000 F1200 S0', 'G1 X4.000 Y0.000 S300', 'G1 X5.000 Y0.000 S0',
+    'G0 X9.000 Y0.000', 'G1 X10.000 Y0.000', 'G1 X14.000 Y0.000 S300', 'G1 X15.000 Y0.000 S0']);
+  // A time estimate counts the rapid as a move between paths: burns and
+  // runs 0 to 5 and 9 to 15 from -1, and the 4 mm from 5 to 9 between.
+  const paths = T.fillPaths([sweep], 1);
+  assert.deepEqual(paths.map((p) => p.map((q) => q.x)), [[-1, 0, 4, 5], [9, 10, 14, 15]]);
+});
+
 test('a filled rectangle: M4, no Z, burning only inside the size typed', () => {
   const g = filled('Rectangle', { width: 20, height: 10, cornerRadius: 0 });
   assert.match(g, /^\(Cut Type: fill\)$/m);
@@ -161,11 +267,19 @@ test('a filled rectangle: M4, no Z, burning only inside the size typed', () => {
 
 test('a pattern is swept right across, or copy by copy', () => {
   const params = { width: 10, height: 10, cornerRadius: 0, pattern: { enabled: true, style: 'linear', xCount: 3, yCount: 1, xDist: 15, yDist: 0 } };
-  const rapids = (g) => (g.match(/^G0 /gm) || []).length;
+  // A sweep starts with a G0 to a new line; a G0 that stays on its line
+  // crosses a gap.
+  const rapids = (g) => {
+    let y = null, starts = 0, gaps = 0;
+    for (const m of g.matchAll(/^G0 X(-?[\d.]+) Y(-?[\d.]+)/gm)) { if (+m[2] === y) gaps++; else starts++; y = +m[2]; }
+    return { starts, gaps };
+  };
   const all = filled('Rectangle', params), each = filled('Rectangle', params, { grouping: 'shape' });
   assert.equal(burns(all).length, 3 * 99);
-  assert.equal(rapids(all), 99, 'one sweep a line, across all three');
-  assert.equal(rapids(each), 3 * 99);
+  // The copies are 5 mm apart, more than 3 mm past the 0.5 mm of overscan
+  // at each end (2.5% of 20 mm/s): rapids across both gaps of every line.
+  assert.deepEqual(rapids(all), { starts: 99, gaps: 2 * 99 }, 'one sweep a line, across all three');
+  assert.deepEqual(rapids(each), { starts: 3 * 99, gaps: 0 });
   // Fill Groups Together is gone: a saved one is All at Once.
   assert.equal(T.fillSettings({ grouping: 'group' }).grouping, 'all');
 });
