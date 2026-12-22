@@ -68,7 +68,7 @@ The time each tab shows is worked out from its program as grblHAL runs it: each 
 
 ## Text
 
-Type in the box and format it as in a word processor. Select words to give them their own font, size and style; with only a cursor, a change applies to what you type next (Ctrl+A selects everything). The preview has rulers from X0 Y0 and shows the width and height of the result.
+Type in the box and format it as in a word processor. With only a cursor, a change applies to all the text; select words or letters to give them their own font, size and style. The preview has rulers from X0 Y0 and shows the width and height of the result.
 
 - **Fonts:** the menu shows each name in its own font. Four single-line fonts, drawn with one stroke of the beam and the quickest for labels, and twelve outline fonts (sans, serif, monospace, script and stencil). **Add font** takes a `.ttf`, `.otf` or `.woff` file of your own; it is kept in that browser only.
 - **Letter Height** is the height of the capitals. Also bold, italic, underline, alignment, line and letter spacing, and an angle for the whole text.
