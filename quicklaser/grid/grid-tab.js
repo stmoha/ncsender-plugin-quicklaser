@@ -312,5 +312,8 @@
       HELP_ORDER.splice(HELP_ORDER.indexOf('cutter'), 0, 'testgrid');
     } catch (e) { console.warn('[QuickLaser] no Help for Test Grid:', e); }
 
-    return { core: core, render: render };
+    // For Export: what is laid out now, or null.
+    function made() { return render().then(function() { return job && { job: job, values: values() }; }); }
+
+    return { core: core, render: render, made: made };
   })();

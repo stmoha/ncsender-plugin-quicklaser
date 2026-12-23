@@ -462,6 +462,15 @@
         return (shared.user[id] && shared.user[id].font) || labelFont('line-readability');
       });
     }
+    // The same in a weight and slant: { font, fauxItalic }, as layout takes it.
+    // Bold only where the font has it; italic slanted where it has none.
+    function labelFace(id, bold, italic) {
+      var info = core.fontInfo(id);
+      if (!info) return labelFont(id).then(function(font) { return { font: font, fauxItalic: !!italic }; });
+      var f = core.fontFile(info, bold, italic);
+      return (info.single ? Promise.resolve() : loadLibraries()).then(function() { return loadFile(info, info.id, f.file); })
+        .then(function(font) { return { font: font, fauxItalic: f.fauxItalic }; });
+    }
     // What another tab's font menu needs before it reads fonts: the libraries
     // and your own fonts, without the editor.
     var usersRead = null;
@@ -797,7 +806,10 @@
       HELP_ORDER.splice(HELP_ORDER.indexOf('cutter'), 0, 'text');
     } catch (e) { console.warn('[QuickLaser] no Help for Text:', e); }
 
-    return { core: core, ready: ready, render: render, settings: settings, labelFont: labelFont, ui: {
+    // For Export: what is laid out now, or null.
+    function made() { return render().then(function() { return job && Object.assign({ words: quill.getText().trim() }, job); }); }
+
+    return { core: core, ready: ready, render: render, made: made, settings: settings, labelFont: labelFont, labelFace: labelFace, ui: {
       fontBox: fontBox, fontMenu: function(box, picked, failed) { return fontMenuOf(box, fontsReady, picked, failed); },
       field: field, previewCard: previewCard, originPicker: originPicker, paint: paint, onResize: onResize, pathData: pathData,
       lengthText: lengthText, duration: duration, blockOf: blockOf, unitLabels: unitLabels, liftLine: liftLine, fetchFile: fetchFile, fixed: fixed

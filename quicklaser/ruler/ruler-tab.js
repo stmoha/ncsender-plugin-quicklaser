@@ -4,7 +4,7 @@
   // a scale along each edge, and a graph-paper grid. The marks and the
   // program come from ruler-core.cjs.
   var qlRuler = (function() {
-    var core = makeQuickLaserRuler(qlText.core), ui = qlText.ui, tabs = {};
+    var core = makeQuickLaserRuler(qlText.core), ui = qlText.ui, tabs = {}, made = {};
     var esc = function(s) { return String(s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
     // --------------------------------- Markup ---------------------------------
@@ -54,6 +54,7 @@
       var p = t.prefix, job = null, saved = null, filled = false, renderTimer = null, saveTimer = null, renderRun = 0;
       var fields = t.fields.concat(SHARED);
       var h = {
+        id: function(id) { return p + '-' + id; },
         number: function(id, label, attrs, title) { return ui.field(p + '-' + id, label, 'type="number" ' + attrs, title); },
         measure: function(id, label, unit, attrs, title) { return ui.field(p + '-' + id, label, 'type="text" data-unit="' + unit + '" ' + attrs, title); },
         words: function(id, label, attrs, title) { return ui.field(p + '-' + id, label, 'type="text" ' + attrs, title); },
@@ -110,7 +111,10 @@
       var originAt = ui.originPicker(section, p, 'front-left', function() { changed(); });
       // The same menu as the Text tab's: each font's name in the font itself.
       var fontAt = ui.fontMenu(el('font').closest('.qlt-fontbox'), function(id) { fontAt.show(id); changed(); }, function(err) { note(err.message, true); });
-      var kinds = Object.assign({}, KINDS, { font: { put: function(box, v) { fontAt.show(v); }, get: function() { return fontAt.get(); } } });
+      if (el('tfont')) el('tfont').setAttribute('aria-label', 'Title Font');
+      var titleFontAt = el('tfont') ? ui.fontMenu(el('tfont').closest('.qlt-fontbox'), function(id) { titleFontAt.show(id); changed(); }, function(err) { note(err.message, true); }) : null;
+      var kinds = Object.assign({}, KINDS, { font: { put: function(box, v) { fontAt.show(v); }, get: function() { return fontAt.get(); } },
+        tfont: { put: function(box, v) { titleFontAt.show(v); }, get: function() { return titleFontAt.get(); } } });
 
       // --------------------------------- Values ---------------------------------
       function defaults() {
@@ -133,15 +137,18 @@
           if (el(id)) el(id).closest('.qc-field').style.display = EDGE_FIELDS[id].split(' ').indexOf(v.edge) >= 0 ? '' : 'none';
         });
         t.show(el, v);
-        var font = qlText.core.fontInfo(v.font);
+        var font = qlText.core.fontInfo(v.font), titled = t.titleOf ? t.titleOf(v) : null;
         // Letters that are filled use the Fill Settings.
-        section.classList.toggle('qlf-filling', !(font && font.single) && t.writes(v));
+        section.classList.toggle('qlf-filling', (!(font && font.single) && t.writes(v)) || (!!titled && !(titled.info && titled.info.single)));
         refreshSteppers();
       }
       function fill(s) {
+        var had = s || {};
         s = Object.assign(defaults(), s);
+        if (t.upgrade) t.upgrade(s, had);
         // What other boxes offer depends on these: they go in first.
         if (!qlText.core.fontInfo(s.font) && !/^user-/.test(s.font || '')) s.font = 'line-readability';
+        if (titleFontAt && !qlText.core.fontInfo(s.titleFont) && !/^user-/.test(s.titleFont || '')) s.titleFont = s.font;
         fields.forEach(function(f) { if (f[3]) { kinds[f[2]].put(el(f[0]), s[f[1]]); t.show(el, read()); } });
         fields.forEach(function(f) { kinds[f[2]].put(el(f[0]), s[f[1]]); });
         originAt.set(s.origin);
@@ -205,26 +212,51 @@
         n.textContent = text;
         n.classList.toggle('qlt-bad', !!bad);
       }
+      // The fields a problem is about, in red: the ones it names (err.fields),
+      // else each whose label it says, the longest first (Tick Width before Width).
+      function blame(err) {
+        section.querySelectorAll('.qlt-field-bad').forEach(function(f) { f.classList.remove('qlt-field-bad'); });
+        if (!err) return;
+        var named = function(f) {
+          var label = f.querySelector(':scope > label');
+          return label ? Array.prototype.filter.call(label.childNodes, function(c) { return c.nodeType === 3; }).map(function(c) { return c.textContent; }).join('').trim() : '';
+        };
+        var fields = Array.prototype.filter.call(section.querySelectorAll('.qc-field'), function(f) { return named(f) && f.offsetParent !== null; });
+        var said = ' ' + String(err.message || '') + ' ';
+        var names = err.fields || fields.map(named).filter(function(n, i, all) { return all.indexOf(n) === i; }).sort(function(a, b) { return b.length - a.length; }).filter(function(n) {
+          var at = new RegExp('([^A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])');
+          if (!at.test(said)) return false;
+          said = said.replace(at, '$1');
+          return true;
+        });
+        fields.forEach(function(f) { if (names.indexOf(named(f)) >= 0) f.classList.add('qlt-field-bad'); });
+      }
       function renderSoon() {
         clearTimeout(renderTimer);
-        renderTimer = setTimeout(function() { render().catch(function(err) { note(err.message, true); }); }, 150);
+        renderTimer = setTimeout(function() { render().catch(function(err) { note(err.message, true); blame(err); }); }, 150);
       }
       // Lays it out and draws it. job is null when it can't be made.
       function render() {
         var run = ++renderRun, v = values();
-        return (t.writes(v) ? qlText.labelFont(v.font) : Promise.resolve(null)).then(function(font) {
+        var titled = t.titleOf ? t.titleOf(v) : null;
+        return Promise.all([t.writes(v) ? qlText.labelFont(v.font) : Promise.resolve(null),
+          titled ? qlText.labelFace(titled.font, titled.bold, titled.italic) : Promise.resolve(null)]).then(function(got) {
+          var font = got[0], titleFace = got[1];
           if (run !== renderRun || !rootAlive()) return;
+          if (titleFace && titleFontAt.get() === titled.font) titleFontAt.show(titled.font);
           // Its name in the box, in the font, now that the font is read.
           if (font && fontAt.get() === v.font) fontAt.show(v.font);
           job = null;
           try {
             if (Math.max(v.power, t.most ? t.most(v) : 0, v.edge === 'etch' ? v.etchPower : 0, v.edge === 'cut' ? v.cutPower : 0) > qlPower.full()) throw new Error('Power is more than 100%.');
-            job = t.plan(v, font);
+            job = t.plan(v, font, titleFace);
           } catch (e) {
             el('preview').innerHTML = '';
             note(e.message, true);
+            blame(e);
             return;
           }
+          blame(null);
           draw(v);
         });
       }
@@ -298,6 +330,9 @@
         HELP_ORDER.splice(HELP_ORDER.indexOf('cutter'), 0, t.key);
       } catch (e) { console.warn('[QuickLaser] no Help for ' + t.name + ':', e); }
 
+      // For Export: what is laid out now, or null.
+      made[t.key] = function() { return render().then(function() { return job; }); };
+
       // Material Settings' Use, for a cut: this tab's Cut Out, not the marks.
       tabs[t.key] = function(guess) {
         if (!filled) fill(saved);
@@ -348,17 +383,28 @@
               h.press(id + '-name', 'Scale Name', 'Burns the name of the scale at its zero end') +
             '</div>');
         }).join('') +
-          h.card('Text', '<div class="qc-row-3">' + h.writing(h.words('title', 'Title', 'maxlength="40" placeholder="e.g. a name"', 'Burned along the middle of the ruler.')) + '</div>');
+          h.card('Numbers', '<div class="qc-row-3">' + h.writing(h.measure('namegap', 'Scale Name Spacing', 'length', 'min="0" step="1"', 'Moves each Scale Name: how far it is from the end of the ruler, and from its edge\'s numbers or ticks. It needs more Width only if a name would overlap something.')) + '</div>') +
+          h.card('Title', '<div class="qc-row-4 qlr-title-row">' +
+            h.words('title', 'Title', 'maxlength="40" placeholder="e.g. a name"', 'Burned along the middle of the ruler, between the edges\' numbers.') +
+            '<div class="qc-field"><label for="' + h.id('tfont') + '\">Title Font</label>' + ui.fontBox(h.id('tfont'), 'The title\'s own font. A single line font is drawn with one stroke of the beam; the others are filled in, with the Fill Settings.') + '</div>' +
+            h.measure('tcap', 'Title Height', 'length', 'min="0.03" step="1"', 'How tall the title\'s capitals are.') +
+            '<div class="qc-field"><label>Title Style</label><div class="qlt-toolbar"><span class="qlt-group">' +
+              '<button type="button" class="qlt-tool" id="' + h.id('tbold') + '\" data-press aria-pressed="false" title="Bold, where the font has it"><b>B</b></button>' +
+              '<button type="button" class="qlt-tool" id="' + h.id('titalic') + '\" data-press aria-pressed="false" title="Italic: slanted where the font has none"><i>I</i></button>' +
+            '</span></div></div>' +
+          '</div>');
       },
       fields: [['length', 'length', 'length'], ['width', 'width', 'length'], ['end', 'margin', 'length'], ['tick', 'tick', 'length'],
-        ['tickw', 'tickWidth', 'length'], ['corner', 'corner', 'length'], ['title', 'title', 'text']].concat([].concat.apply([], SIDES.map(function(s) {
+        ['tickw', 'tickWidth', 'length'], ['corner', 'corner', 'length'], ['namegap', 'nameGap', 'length'], ['title', 'title', 'text'],
+        ['tfont', 'titleFont', 'tfont'], ['tcap', 'titleCap', 'length'], ['tbold', 'titleBold', 'press'], ['titalic', 'titleItalic', 'press']].concat([].concat.apply([], SIDES.map(function(s) {
         var id = s[0];
         return [[id + '-scale', id + 'Scale', 'text', true], [id + '-finest', id + 'Finest', 'whole'], [id + '-fractions', id + 'Fractions', 'whole'],
           [id + '-from', id + 'From', 'choice'], [id + '-numbers', id + 'Numbers', 'press'], [id + '-name', id + 'Name', 'press']];
       }))),
       defaults: function(imp) {
         return Object.assign(imp ? { length: 165.1, width: 31.75, margin: 6.35, tick: 6.35, corner: 3.175 } : { length: 160, width: 30, margin: 5, tick: 6, corner: 3 }, {
-          tickWidth: 0, title: '', edge: 'cut',
+          tickWidth: 0, nameGap: imp ? 1.27 : 1, title: '', edge: 'cut',
+          titleFont: 'line-readability', titleCap: imp ? 3.048 : 3, titleBold: false, titleItalic: false,
           frontScale: imp ? 'in' : 'cm', frontFinest: -1, frontFractions: 0, frontFrom: 'left', frontNumbers: true, frontName: false,
           backScale: imp ? 'cm' : 'in', backFinest: -1, backFractions: 0, backFrom: 'left', backNumbers: true, backName: false
         });
@@ -377,6 +423,11 @@
           [id + '-numbers', id + '-name'].forEach(function(b) { el(b).disabled = !scale; });
           el(id + '-from').querySelectorAll('button').forEach(function(b) { b.disabled = !scale; });
         });
+        // Only with a name to space.
+        el('namegap').disabled = !SIDES.some(function(s) { return core.scale(v[s[0] + 'Scale']) && v[s[0] + 'Name']; });
+        // Bold only where the font has it.
+        var tf = qlText.core.fontInfo(v.titleFont);
+        el('tbold').disabled = !(tf && tf.bold);
       },
       shape: function(v) {
         SIDES.forEach(function(s) {
@@ -386,10 +437,22 @@
         });
         return v;
       },
-      writes: function(v) {
-        return !!String(v.title || '').trim() || SIDES.some(function(s) { var e = v[s[0]] || { scale: v[s[0] + 'Scale'], numbers: v[s[0] + 'Numbers'], fractions: v[s[0] + 'Fractions'], name: v[s[0] + 'Name'] }; return e.scale && (e.numbers || e.name || e.fractions > 0); });
+      // A ruler saved before the title had its own: as it was, the numbers' font, 1.2 times as tall.
+      upgrade: function(s, had) {
+        if (had.titleFont == null && had.font) s.titleFont = had.font;
+        if (had.titleCap == null && had.cap > 0) s.titleCap = had.cap * 1.2;
       },
-      plan: function(v, font) { return core.ruler(v, font); },
+      // The title's font, as the preview loads it; null with no title.
+      titleOf: function(v) {
+        if (!String(v.title || '').trim()) return null;
+        var info = qlText.core.fontInfo(v.titleFont);
+        return { font: v.titleFont, info: info, bold: !!v.titleBold && !!(info && info.bold), italic: !!v.titleItalic };
+      },
+      // The numbers' font is needed for these; the title has its own.
+      writes: function(v) {
+        return SIDES.some(function(s) { var e = v[s[0]] || { scale: v[s[0] + 'Scale'], numbers: v[s[0] + 'Numbers'], fractions: v[s[0] + 'Fractions'], name: v[s[0] + 'Name'] }; return e.scale && (e.numbers || e.name || e.fractions > 0); });
+      },
+      plan: function(v, font, titleFace) { return core.ruler(v, font, titleFace); },
       says: function(job) { return job.ticks + ' ticks'; },
       slug: function(v) { return [v.front.scale, v.back.scale].filter(Boolean).join('-'); },
       help: [
@@ -397,7 +460,7 @@
         'The scales: <strong>inches</strong> in halves down to 64ths or in tenths, <strong>centimetres</strong> and <strong>millimetres</strong>; an <strong>architect&rsquo;s</strong> (3/32 in to 3 in to the foot, counted in feet); an <strong>engineer&rsquo;s</strong> (10 to 60 feet to the inch); and <strong>metric drawing scales</strong> from 1:1 to 1:1000, counted in metres (millimetres to 1:10).',
         '<strong>Smallest Division</strong> is the finest tick. Auto takes the finest that stay at least 0.75 mm (0.03 in) apart. Ticks are longer the more they count, and the longest have the numbers, as often as there is room for them.',
         '<strong>From Left</strong> and <strong>From Right</strong> say which end is zero. <strong>End Margin</strong> is the gap from each end of the ruler to where the scales start and stop: 0 puts zero on the very end.',
-        '<strong>Numbers</strong>, <strong>Fractions</strong> (1/2, 1/4, 3/8 under their ticks, on a scale in inches) and <strong>Scale Name</strong> can each be left out. <strong>Font</strong> and <strong>Number Height</strong> set the writing: a single line font is one stroke of the beam, the others are filled in.',
+        '<strong>Numbers</strong>, <strong>Fractions</strong> (1/2, 1/4, 3/8 under their ticks, on a scale in inches) and <strong>Scale Name</strong> can each be left out; <strong>Scale Name Spacing</strong> moves each Scale Name: how far it is from the end of the ruler and from its edge&rsquo;s numbers. Marks may touch but never overlap: the Width only has to be enough for that. <strong>Font</strong> and <strong>Number Height</strong> set the numbers and scale names: a single line font is one stroke of the beam, the others are filled in. The <strong>Title</strong> has its own <strong>Title Font</strong>, <strong>Title Height</strong> and bold or italic.',
         '<strong>Tick Width</strong> 0 draws each tick with one stroke; wider ticks are strokes side by side.',
         '<strong>Outline</strong> can <strong>Etch</strong> the ruler&rsquo;s edge or <strong>Cut Out</strong> the ruler, last, with its own power, speed and passes. With None, only the marks are burned, for a piece that is already cut: put X0 Y0 on its corner.',
         'The marks use the Laser card&rsquo;s <strong>Laser Power</strong>, <strong>Feed Rate</strong>, <strong>Passes</strong> and <strong>Beam Width</strong>. A cut loses half the beam&rsquo;s width from each end: with an End Margin of 0, allow for it.'
@@ -482,5 +545,5 @@
       tabs[state.currentTab](guess);
       return true;
     }
-    return { core: core, use: use };
+    return { core: core, use: use, made: function(key) { return made[key](); } };
   })();

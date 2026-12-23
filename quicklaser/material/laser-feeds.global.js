@@ -35,7 +35,7 @@ var MATERIALS = {
 // first one's top speed (24000 for a VFD), not the laser's. firmware: what
 // ncSender's GET /api/firmware gives (grblHAL's $ settings, as an object
 // keyed by number or as a list). ncSettings: what GET /api/settings gives;
-// ncSender Pro's Laser Settings put the laser's spindle number there, as
+// ncSender Pro's Edit Laser (Tool Library) puts the laser's spindle number there, as
 // laserSpindle, and that is the one used. Without it: the PWM spindle added
 // beside the default one, else the only PWM spindle.
 //
