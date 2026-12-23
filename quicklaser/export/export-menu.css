@@ -1,0 +1,10 @@
+  /* QuickLaser: Export, beside Generate. Its menu has a style of its own, as
+     laser-only.css hides the one QuickCut has there. */
+  .qlx { position: relative; display: inline-flex; flex: 0 0 auto; }
+  .qlx > .qc-secondary-btn { padding: 10px 18px !important; font-size: 0.95rem; line-height: 1.2; }
+  .qlx-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 60; width: 300px; padding: 6px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface); box-shadow: 0 12px 28px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; }
+  .qlx-menu[hidden] { display: none; }
+  .qlx-menu button { -webkit-appearance: none; appearance: none; text-align: left; padding: 9px 12px !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; color: var(--color-text-primary) !important; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .qlx-menu button:hover, .qlx-menu button:focus-visible { background: color-mix(in srgb, var(--color-accent) 14%, transparent) !important; }
+  .qlx-menu b { font-size: 0.92rem; }
+  .qlx-menu small { color: var(--color-text-secondary); font-size: 0.8rem; }

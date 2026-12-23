@@ -1,5 +1,5 @@
   // ======================= QuickLaser: the laser's spindle =======================
-  // The laser's top S, from the spindle ncSender's Laser Settings name: read
+  // The laser's top S, from the spindle picked in ncSender's Edit Laser: read
   // once, with init's own reads of the two settings. Every power in the
   // dialog is a percent of it (power/power-percent.js). Which spindle that is
   // and where its S is kept is ncsender-laser-feeds' laserSpindle (pasted in

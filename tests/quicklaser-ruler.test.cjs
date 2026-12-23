@@ -360,3 +360,128 @@ test('passes and the time it takes', () => {
   assert.ok(g.includes('(Pass 2 of 2)'));
   assert.strictEqual(code(g).filter((l) => /^G1 /.test(l)).length, 34 * 2);
 });
+
+test('Scale Name Spacing: how far a name is from the end and from the numbers', () => {
+  // The name: what the ruler has with it and not without it. gap: from the
+  // furthest in of the numbers to the nearest of the name, on its edge.
+  const strokes = (job) => [].concat(...job.groups[0].lines.filter((l) => !(l.length === 2 && Math.abs(l[0].x - l[1].x) < 1e-9)));
+  const key = (q) => q.x.toFixed(6) + ',' + q.y.toFixed(6);
+  const nameBox = (side, more) => {
+    const p = { ...rule, margin: 0, ...more };
+    const rest = strokes(R.ruler({ ...p, [side]: edgeOf('arch-1/4', { numbers: true }) }, font)), had = new Set(rest.map(key));
+    const pts = strokes(R.ruler({ ...p, [side]: edgeOf('arch-1/4', { numbers: true, name: true }) }, font)).filter((q) => !had.has(key(q)));
+    const inFrom = (q) => (side === 'front' ? q.y : rule.width - q.y);
+    return { x0: Math.min(...pts.map((q) => q.x)), gap: Math.min(...pts.map(inFrom)) - Math.max(...rest.map(inFrom)), n: pts.length };
+  };
+  for (const side of ['front', 'back']) {
+    const before = nameBox(side, {}), tight = nameBox(side, { nameGap: 0 }), roomy = nameBox(side, { nameGap: 3 });
+    assert.ok(before.n > 0 && tight.n > 0 && roomy.n > 0, side);
+    // Without a Scale Name Spacing, as up to 0.14.1: 0.5 mm from the end.
+    near(before.x0, 0.5, side);
+    // 3 mm: 3 mm from the end and 3 mm from the numbers, as burned (the
+    // strokes a beam, 0.1, further apart); 0 is 0.3 mm from the end and
+    // touching the numbers.
+    near(roomy.x0, 3, side);
+    assert.ok(roomy.gap >= 3.1 - 1e-6 && roomy.gap < 3.2, side + ' ' + roomy.gap);
+    near(tight.x0, 0.3, side);
+    assert.ok(tight.gap >= 0.1 - 1e-6 && tight.gap < 0.2, side + ' ' + tight.gap);
+  }
+  // From the right, the same room from the right end.
+  const right = R.ruler({ ...rule, margin: 0, nameGap: 3, front: edgeOf('arch-1/4', { from: 'right', name: true }) }, font);
+  near(Math.max(...strokes(right).map((q) => q.x)), rule.length - 3, 'from the right');
+  // More room takes more width: too much for the ruler says so.
+  assert.throws(() => R.ruler({ ...rule, width: 12, nameGap: 6, front: edgeOf('arch-1/4', { numbers: true, name: true }) }, font), /Width is too small/);
+  assert.throws(() => R.ruler({ ...rule, nameGap: -1, front: edgeOf('arch-1/4', { name: true }) }, font), /Scale Name Spacing is 0 or more/);
+});
+
+test('too narrow a ruler says what would overlap, and the narrowest Width that fits', () => {
+  const p = { ...rule, title: 'TITLE', nameGap: 1, front: edgeOf('arch-1/4', { numbers: true, name: true }), back: edgeOf('arch-1/8', { numbers: true, name: true }) };
+  let err;
+  try { R.ruler({ ...p, width: 12 }, font); } catch (e) { err = e; }
+  assert.ok(err, 'refused');
+  assert.ok(err.fields.includes('Width'), String(err.fields));
+  assert.match(err.message, /would overlap/);
+  const m = /fits at ([\d.]+) mm \(([\d.]+) in\)/.exec(err.message);
+  assert.ok(m, err.message);
+  const mm = Number(m[1]), inch = Number(m[2]);
+  // What it names is enough, and only just.
+  assert.doesNotThrow(() => R.ruler({ ...p, width: mm }, font));
+  assert.doesNotThrow(() => R.ruler({ ...p, width: inch * 25.4 }, font));
+  assert.throws(() => R.ruler({ ...p, width: mm - 0.2 }, font), /Width is too small/);
+  assert.ok(inch * 25.4 - mm < 0.26, inch + ' in for ' + mm + ' mm');
+});
+
+test('marks may touch but not overlap: a ruler fits narrower than its rows added up', () => {
+  // The narrowest Width each takes, from what it says when too narrow.
+  const narrowest = (p) => {
+    try { R.ruler({ ...p, width: 3 }, font); return 3; } catch (e) { return Number(/fits at ([\d.]+) mm/.exec(e.message)[1]); }
+  };
+  const both = { ...rule, title: 'TITLE', front: edgeOf('arch-1/4', { numbers: true, name: true }), back: edgeOf('arch-1/8', { numbers: true, name: true, from: 'right' }) };
+  // Up to 0.14.2 the rows were added up: ticks, numbers and name each side, and the title's row.
+  const added = 2 * (rule.tick + rule.cap * 1.4 + rule.cap * 0.3 + rule.cap * 0.8) + rule.cap * 1.8;
+  const w1 = narrowest({ ...both, nameGap: 1 });
+  assert.ok(w1 < added - 2, w1 + ' against ' + added);
+  // Moving the names in takes no more Width than the names are moved, and
+  // only as they near the other edge's ticks and numbers: the title, in the
+  // middle, sets it without them.
+  const bare = narrowest({ ...both, front: { ...both.front, name: false }, back: { ...both.back, name: false } });
+  const w0 = narrowest({ ...both, nameGap: 0 });
+  assert.ok(bare <= w0, bare + ' ' + w0);
+  for (const g of [0.5, 2, 4]) {
+    const wg = narrowest({ ...both, nameGap: g });
+    assert.ok(wg >= w0 && wg <= w0 + g + 0.1, g + ': ' + wg + ' from ' + w0);
+  }
+  // At the narrowest, nothing burned overlaps: each box of strokes, half a beam round.
+  const job = R.ruler({ ...both, nameGap: 1, width: w1 }, font);
+  assert.ok(job.groups[0].lines.length > 100);
+  // Both names at the same end: moved far enough in, a name meets the other
+  // edge's marks, and says so.
+  const same = { ...both, title: '', back: { ...both.back, from: 'left' } };
+  let err;
+  try { R.ruler({ ...same, nameGap: 8, width: narrowest({ ...same, nameGap: 1 }) }, font); } catch (e) { err = e; }
+  assert.ok(err, 'refused');
+  assert.match(err.message, /the (front|back) scale name would overlap the (back|front) (scale name|ticks and numbers)|would overlap the (front|back) scale name/);
+  assert.deepEqual(err.fields, ['Width', 'Scale Name Spacing']);
+  assert.match(err.message, /Scale Name Spacing, Tick Length or Number Height smaller/);
+});
+
+test('the title has its own font, height and slant', () => {
+  const p = { ...rule, title: 'TITLE', front: edgeOf('in', { numbers: true }) };
+  // The title's strokes: what the ruler has with it and not without it.
+  const key = (q) => q.x.toFixed(6) + ',' + q.y.toFixed(6);
+  const titleOf = (more, face) => {
+    const had = new Set([].concat(...R.ruler({ ...p, ...more, title: '' }, font).groups[0].lines).map(key));
+    const job = R.ruler({ ...p, ...more }, font, face);
+    return [].concat(...job.groups[0].lines, ...job.groups[0].shapes).filter((q) => !had.has(key(q)));
+  };
+  const span = (pts) => Math.max(...pts.map((q) => q.y)) - Math.min(...pts.map((q) => q.y));
+  // Without a Title Height, 1.2 numbers' as before; with one, its own.
+  const usual = span(titleOf({})), tall = span(titleOf({ titleCap: 6 }));
+  assert.ok(Math.abs(tall / usual - 6 / (rule.cap * 1.2)) < 0.05, usual + ' ' + tall);
+  // Its own font: an outline font fills it, the numbers staying single line.
+  const job = R.ruler(p, font, { font: outline, fauxItalic: false });
+  assert.ok(job.groups[0].shapes.length > 0, 'the title is filled');
+  // Italic slants it: an I's top moves right of its foot, by about a fifth of its height.
+  const lean = (face) => {
+    const pts = titleOf({ title: 'I', titleCap: 5 }, face), lo = Math.min(...pts.map((q) => q.y)), hi = Math.max(...pts.map((q) => q.y));
+    const at = (y) => pts.filter((q) => Math.abs(q.y - y) < 0.2).map((q) => q.x);
+    return Math.min(...at(hi)) - Math.min(...at(lo));
+  };
+  assert.ok(Math.abs(lean({ font, fauxItalic: false })) < 0.2);
+  assert.ok(lean({ font, fauxItalic: true }) > 0.7, String(lean({ font, fauxItalic: true })));
+  // Too small says so, and a title in the way names its height.
+  assert.throws(() => R.ruler({ ...p, titleCap: 0.5 }, font), /Title Height is at least/);
+  let err;
+  try { R.ruler({ ...p, back: edgeOf('cm', { numbers: true }), titleCap: 14 }, font); } catch (e) { err = e; }
+  assert.ok(err && /the title/.test(err.message), err && err.message);
+  assert.ok(err.fields.includes('Title Height') && err.fields.includes('Width'), String(err.fields));
+});
+
+test('the Ruler and Grid markup makers use only what they are given', () => {
+  // first, rest and an edge's extra run with only h: an id made from the
+  // tab's prefix p there broke the dialog as it opened.
+  const src = fs.readFileSync(path.join(ROOT, 'quicklaser/ruler/ruler-tab.js'), 'utf8');
+  const makers = [...src.matchAll(/(first|rest|extra): function\(h\) \{([\s\S]*?)\n {6}\},?\n/g)];
+  assert.ok(makers.length >= 3, 'found ' + makers.length);
+  for (const m of makers) assert.doesNotMatch(m[2], /[^.\w]p \+/, m[1]);
+});

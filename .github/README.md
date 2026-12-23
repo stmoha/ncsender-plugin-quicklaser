@@ -15,7 +15,7 @@ It works like LightBurn: the program **never moves Z**, so wherever Z is when yo
 - **Ruler:** rulers, tapes and drawing scales, with a scale of its own on each edge. See below.
 - **Grid:** graph paper burned onto the material: square, with heavier lines, isometric or dots. See below.
 - **Test Grid:** squares at stepped speeds and powers, to find the settings for a material. See below.
-- **Laser Power (%)** is a percent of the laser's full power, as is every power in QuickLaser: the Test Grid's, Material Settings', the labels burned on a test card. What S that is in the program is said in one place, under the box: 100% is the laser's own max S. On a machine with a router and a laser that is not `$30` (the router's top speed) but the laser spindle's: the spindle named in ncSender Pro's **Laser Settings**, and `$730` if it is grblHAL's PWM2. Where the machine doesn't say, S1000 is taken and the line says so. Saved settings and programs keep the S.
+- **Laser Power (%)** is a percent of the laser's full power, as is every power in QuickLaser: the Test Grid's, Material Settings', the labels burned on a test card. What S that is in the program is said in one place, under the box: 100% is the laser's own max S. On a machine with a router and a laser that is not `$30` (the router's top speed) but the laser spindle's: the spindle picked in ncSender Pro under **Edit Laser**, in the Tool Library, and `$730` if it is grblHAL's PWM2. Where the machine doesn't say, S1000 is taken and the line says so. Saved settings and programs keep the S.
 - **Material Settings** gives a best guess at power, speed and passes for a material, its thickness and the laser's optical power, for a cut, a scored line or a fill; **Use** puts one in the Laser card. The numbers are ncsender-laser-feeds', worked out from laser makers' charts and not tested on your laser: try them on scrap, or burn a Test Grid around them. **Fastest Line** and **Fastest Fill** there are the speeds a guess is held to, with the power turned down to give the same burn: they start at 3000 and 6000 mm/min, which suit a heavy gantry, and a machine that draws cleanly faster does the same job in less time with them raised (a Test Grid shows where lines start to wobble). Neither goes over the machine's max feed.
 - **Feed Rate** is the speed of every cut. The unit beside it, and beside every other speed in QuickLaser, is a button: tap it to go through in/min, in/s, mm/s and mm/min, whatever units the machine uses. Every speed changes with it, typed or shown, and the choice is kept. A speed can also be typed with its own unit (`20mm/s`, `100ipm`). The program is the same either way: its `F` is its own units a minute.
 - **Lengths** have the same button, between inches and mm, on the Text, Artwork, Ruler, Grid and Test Grid tabs and for the laser's own lengths. Each tab keeps its own unit, so a metric ruler is set up in mm on a machine that runs in inches; **Beam Width**, Fill's Line Interval, the material's Thickness and the Scanning Offset share one. The numbers are converted, the choice is kept, and the program stays in the machine's units. The shapes keep the machine's units. A length typed with its own unit (`150mm`, `1/4"`) is read as that anywhere.
@@ -102,7 +102,7 @@ Burns a ruler: ticks and numbers along the front edge, the back edge or both.
   - **Metric scale:** 1:1, 1:2, 1:5, 1:10, 1:20, 1:25, 1:50, 1:100, 1:200, 1:250, 1:500 and 1:1000, counted in metres (millimetres to 1:10).
 - **Smallest Division** is the finest tick. Auto takes the finest that stay at least 0.75 mm (0.03 in) apart. Ticks are longer the more they count; the longest have the numbers, as often as there is room for them.
 - **From Left** or **From Right** says which end is zero. **End Margin** is the gap from each end of the ruler to where the scales start and stop: 0 puts zero on the very end.
-- **Numbers**, **Fractions** (1/2, 1/4, 3/8 under their ticks, on a scale in inches) and **Scale Name** can each be left out. **Title** is burned along the middle.
+- **Numbers**, **Fractions** (1/2, 1/4, 3/8 under their ticks, on a scale in inches) and **Scale Name** can each be left out. **Scale Name Spacing** moves each Scale Name: how far it is from the end of the ruler and from its edge's numbers or ticks, as burned. Marks may touch but never overlap, so the Width only has to be enough for that; when it isn't, the message says what would overlap and the narrowest Width that fits. **Title** is burned along the middle, between the edges' numbers, with its own **Title Font**, **Title Height** and bold or italic.
 - **Font** is any of the Text tab's, your own added fonts included, from the same menu that shows each name in its font: a single-line font is one stroke of the beam, the others are filled in with the Fill settings. **Number Height** sets its size.
 - **Tick Length** is the longest tick. **Tick Width** 0 draws each tick with one stroke; wider ticks are strokes side by side.
 - **Outline** can **Etch** the ruler's edge or **Cut Out** the ruler, last, with its own power, speed and passes, and a **Corner Radius**. With None only the marks are burned, for a piece that is already cut.
@@ -129,6 +129,15 @@ A square for every pairing of speed and power, on a scrap of your material. Powe
 - Set the range and number of each, the square size and the gap. Powers start at 10% to 100%. The labels burned beside the squares say powers in percent and speeds in the unit chosen for speeds.
 - **Burn Labels** writes the speeds, powers and an optional title beside the squares, at their own power and speed. They burn first.
 - **Card Edge** can **Etch** a line round the whole test, or **Cut Out** the card, with a margin round it. Etch and Cut Out each keep their own power and speed, and Cut Out its own passes. The edge comes last, so a card cut free can't spoil the rest.
+
+## Export
+
+**Export**, beside every tab's Generate, saves what the tab shows as a file to go on working with elsewhere:
+
+- **LightBurn project (.lbrn2):** a layer for each power and speed, with its passes, Fill settings and air assist. For an Inner or Outer cut the layer's Kerf Offset is half the Beam Width; where outlines sit inside one another it is left at 0, to set in LightBurn. LightBurn has 30 layers, so a Test Grid with more squares than that only exports as an SVG.
+- **SVG:** the outlines at full size in mm, a colour for each layer, in LightBurn's own layer colours.
+
+Both hold the outlines at the sizes typed, not the program: no fill lines and no overscan. The machine's Scanning Offset is in neither. What would fall off the front or left of LightBurn's page is moved onto it. The file is saved by the browser QuickLaser is open in.
 
 ## Install
 
@@ -166,6 +175,7 @@ The script never pushes. The tests fail when QuickCut adds a tab, shape or gener
 | `quicklaser/ruler/` | The Ruler and Grid tabs: `ruler-core.cjs` has the scales, lays out ticks, numbers and grids, and writes the program; `ruler-tab.js` builds both tabs from one description each. A scale is added to its `SCALES`, a paper to its `PAPERS`. |
 | `quicklaser/art/` | The Artwork tab, split the same way: `art-core.cjs` reads a file into layers of paths and writes the program. A reader for another kind of file is added to its `READERS`. |
 | `quicklaser/fill/` | The Fill settings, and the shapes' Fill, made from QuickCut's inside cut. |
+| `quicklaser/export/` | Export: `export-core.cjs` writes the two files, `export-menu.js` gathers what each tab shows and adds the button. |
 | `quicklaser/material/` | Material Settings: `material-core.cjs` asks the library, `material-card.js` is the screen. `laser-feeds.global.js` is a copy of ncsender-laser-feeds, a library of its own kept beside this repository; `node quicklaser/sync-laser-feeds.cjs` copies a new version in. |
 | `quicklaser/laser-spindle.js` | The laser's max S, from the spindle the library finds. |
 | `quicklaser/power/` | Power as a percent of that: `power-core.cjs` converts, `power-percent.js` puts a percent box in front of QuickCut's S box, which stays as what the program is made from. |

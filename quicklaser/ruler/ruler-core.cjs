@@ -74,20 +74,21 @@ function makeQuickLaserRuler(text) {
   // write(str, cap): one line from x = 0 with its baseline at y = 0, as
   // strokes to follow (a single line font) or contours to fill, w wide.
   // Without a font, nothing but a guess of the width.
-  function writerOf(font, missing) {
-    var memo = {}, get = function() { return { font: font, fauxItalic: false }; };
+  function writerOf(font, missing, fauxItalic) {
+    var memo = {}, get = function() { return { font: font, fauxItalic: !!fauxItalic }; };
     return function(str, cap) {
       var key = cap.toFixed(3) + '|' + str;
       if (memo[key]) return memo[key];
-      if (!font) return (memo[key] = { strokes: [], fill: [], w: str.length * cap * 0.7 });
+      if (!font) return (memo[key] = { strokes: [], fill: [], w: str.length * cap * 0.7, y0: 0, y1: cap });
       var chars = Array.from(str).map(function(ch) { return { ch: ch, font: 'label', cap: cap, style: 'fill' }; });
       var set = text.layout([{ align: 'left', cap: cap, chars: chars }], get, { tolerance: 0.02 });
       set.missing.forEach(function(c) { if (missing.indexOf(c) < 0) missing.push(c); });
-      var line = set.lines[0], x0 = Infinity, x1 = -Infinity;
-      line.strokes.concat(line.fill).forEach(function(path) { path.forEach(function(q) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; }); });
-      if (x1 < x0) return (memo[key] = { strokes: [], fill: [], w: 0 });
+      // y0, y1: how far below and above its baseline it reaches (a / dips below).
+      var line = set.lines[0], x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      line.strokes.concat(line.fill).forEach(function(path) { path.forEach(function(q) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); });
+      if (x1 < x0) return (memo[key] = { strokes: [], fill: [], w: 0, y0: 0, y1: 0 });
       var back = function(path) { return path.map(function(q) { return { x: q.x - x0, y: q.y }; }); };
-      return (memo[key] = { strokes: line.strokes.map(back), fill: line.fill.map(back), w: x1 - x0 });
+      return (memo[key] = { strokes: line.strokes.map(back), fill: line.fill.map(back), w: x1 - x0, y0: y0, y1: y1 });
     };
   }
   // What is burned at one power: lines to follow, and the sweeps that fill
@@ -171,12 +172,15 @@ function makeQuickLaserRuler(text) {
   function gcd(a, b) { return b ? gcd(b, a % b) : a; }
   // p: length, width, margin (from each end to where the scales begin and
   // stop), tick (the longest tick), tickWidth, corner, cap (the height of the
-  // numbers), title, front and back ({ scale, finest, from: 'left' or
+  // numbers), nameGap (from a scale's name to the end of the ruler and to
+  // the numbers; without it, as up to 0.14.1), title, front and back ({ scale, finest, from: 'left' or
   // 'right', numbers, fractions: 0, 2, 4 or 8, name }), power, feed, passes,
   // edge ('etch', 'cut' or none) with etchPower, etchFeed, cutPower, cutFeed,
   // cutPasses, beam, fill, origin, offsetX, offsetY.
+  // titleCap: the title's height (1.2 numbers' without it).
   // font: from the Text core, single line or outline; null with no writing.
-  function ruler(p, font) {
+  // titleFace: the title's { font, fauxItalic }; without it, the numbers' font.
+  function ruler(p, font, titleFace) {
     var L = p.length, W = p.width, margin = p.margin || 0, cap = p.cap, beam = p.beam > 0 ? p.beam : 0.1;
     var sides = SIDES.filter(function(side) { return p[side] && scale(p[side].scale); });
     var title = String(p.title || '').trim();
@@ -187,95 +191,161 @@ function makeQuickLaserRuler(text) {
     if (!wrong && !(p.tick > 0)) wrong = 'Tick Length is more than 0.';
     if (!wrong && !(p.tickWidth >= 0)) wrong = 'Tick Width is 0 or more.';
     if (!wrong && !(cap >= 0.8)) wrong = 'Number Height is at least 0.8 mm (0.03 in).';
+    if (!wrong && p.nameGap != null && !(p.nameGap >= 0)) wrong = 'Scale Name Spacing is 0 or more.';
+    var titleCap = p.titleCap != null ? p.titleCap : cap * 1.2;
+    if (!wrong && title && !(titleCap >= 0.8)) wrong = 'Title Height is at least 0.8 mm (0.03 in).';
     if (!wrong && !sides.length && !title) wrong = 'Choose a Scale for an edge.';
     if (wrong) throw new Error(wrong);
 
-    var edge = edgeOf(p), missing = [], notes = [], about = [], ticked = 0;
-    var write = writerOf(font, missing), marks = group('Marks', p.power, p.feed, Math.max(1, Math.min(99, Math.floor(Number(p.passes) || 1))));
-    var put = placer(marks, p);
+    var edge = edgeOf(p), missing = [], write = writerOf(font, missing);
+    var writeTitle = titleFace ? writerOf(titleFace.font, missing, titleFace.fauxItalic) : write;
     // A wide tick is lines side by side, a beam apart, drawn in one go.
     var strands = p.tickWidth > beam ? Math.ceil(p.tickWidth / beam) : 1;
     var across = strands > 1 ? (p.tickWidth - beam) / (strands - 1) : 0;
-    var stack = { front: 0, back: 0 };
+    var laid = lay(W, false);
+    if (laid.clash) throw tooNarrow(laid.clash);
 
-    sides.forEach(function(side) {
-      var e = p[side], s = scale(e.scale), span = L - 2 * margin;
-      var at = finestOf(s, e.finest), fine = s.steps[at], gap = fine * s.unit, n = Math.floor(span / gap + 1e-6);
-      if (n * strands > MOST_TICKS) throw new Error('That is too many ticks: choose a coarser Smallest Division, or a shorter Length.');
-      var units = n * fine;
-      var every = everyOf(s, fine, function(step) {
-        var last = Math.floor(units / step + 1e-6) * step;
-        return Math.max(write(s.says(last), cap).w, write(s.says(step), cap).w) + cap * 0.6;
-      });
-      var m0 = Math.round(every / fine);
-      var ladder = s.steps.filter(function(step) { return step < every * (1 - 1e-9) && step > fine * (1 - 1e-9); }).map(function(step) { return Math.round(step / fine); });
-      var up = side === 'front' ? 1 : -1, base = side === 'front' ? 0 : W;
-      var dir = e.from === 'right' ? -1 : 1, zero = dir > 0 ? margin : L - margin;
-      var tall = function(k) {
-        if (k % m0 === 0) return p.tick;
-        for (var i = 0; i < ladder.length; i++) if (k % ladder[i] === 0) return p.tick * (1 - 0.55 * (i + 1) / ladder.length);
-        return p.tick * 0.45;
+    // Lays the ruler out at a width w. dry: only where each mark goes, to
+    // look for the narrowest width that fits. Each mark is a box, as burned
+    // (half a beam round its strokes): marks may touch, never overlap, and
+    // the writing stays on the ruler. clash: the first two that overlap.
+    function lay(w, dry) {
+      var marks = group('Marks', p.power, p.feed, Math.max(1, Math.min(99, Math.floor(Number(p.passes) || 1))));
+      var put = dry ? null : placer(marks, p), boxes = [], half = beam / 2;
+      var notes = [], about = [], ticked = 0, inner = { front: 0, back: 0 };
+      // what: which mark it is; the ticks, numbers and fractions of an edge are one.
+      var place = function(label, x, y, what, side) {
+        if (put) put(label, x, y);
+        boxes.push({ x0: x - half, x1: x + label.w + half, y0: y + label.y0 - half, y1: y + label.y1 + half, what: what, writing: what !== side });
+        if (side) inner[side] = Math.max(inner[side], side === 'front' ? y + label.y1 : w - y - label.y0);
       };
-      var ticks = [], numbers = [], fractions = [];
-      for (var k = 0; k <= n; k++) {
-        var x = zero + dir * k * gap;
-        // Not on the edge that is burned itself.
-        if (!(edge && (x < 0.02 || x > L - 0.02))) ticks.push({ x: x, h: tall(k) });
-        if (e.numbers !== false && k % m0 === 0) numbers.push({ x: x, str: s.says(k * fine) });
-      }
-      // From the left, whichever end it counts from, up one and down the next.
-      ticks.sort(function(a, b) { return a.x - b.x; });
-      if (side === 'back') ticks.reverse();
-      ticks.forEach(function(t, i) {
-        var path = [];
-        for (var j = 0; j < strands; j++) {
-          var x = t.x + (j - (strands - 1) / 2) * across, foot = { x: x, y: base }, head = { x: x, y: base + up * t.h };
-          if ((i + j) % 2) path.push(head, foot); else path.push(foot, head);
-        }
-        marks.lines.push(path);
-      });
-      ticked += ticks.length;
-
-      var room = p.tick;
-      if (e.numbers !== false) {
-        var y = side === 'front' ? p.tick + cap * 0.4 : W - p.tick - cap * 1.4;
-        numbers.forEach(function(nb) {
-          var label = write(nb.str, cap), x = nb.x - label.w / 2;
-          if (x < 0.3 || x + label.w > L - 0.3) return;   // no room at the end
-          put(label, x, y);
+      sides.forEach(function(side) {
+        var e = p[side], s = scale(e.scale), span = L - 2 * margin;
+        var at = finestOf(s, e.finest), fine = s.steps[at], gap = fine * s.unit, n = Math.floor(span / gap + 1e-6);
+        if (n * strands > MOST_TICKS) throw new Error('That is too many ticks: choose a coarser Smallest Division, or a shorter Length.');
+        var units = n * fine;
+        var every = everyOf(s, fine, function(step) {
+          var last = Math.floor(units / step + 1e-6) * step;
+          return Math.max(write(s.says(last), cap).w, write(s.says(step), cap).w) + cap * 0.6;
         });
-        room += cap * 1.4;
-      }
-      // 1/2, 1/4, 3/8: each under its own tick, as small as its room.
-      var den = s.fractions ? Number(e.fractions) || 0 : 0;
-      if (den >= 2 && whole(1 / den, fine)) {
-        var per = Math.round(1 / den / fine), inch = Math.round(1 / fine);
-        var small = Math.min(cap * 0.6, s.unit / den * 0.85 / (write(den === 2 ? '1/2' : den === 4 ? '3/4' : '7/8', 10).w / 10));
-        if (small < 0.8) notes.push('the fractions are too small to burn at this size');
-        else {
-          for (var f = per; f <= n; f += per) {
-            if (f % inch === 0) continue;
-            var top = (f / per) % den, d = gcd(top, den), mark = write(top / d + '/' + den / d, small);
-            var fx = zero + dir * f * gap - mark.w / 2, fy = tall(f) + small * 0.35;
-            if (fx < 0.3 || fx + mark.w > L - 0.3) continue;
-            put(mark, fx, side === 'front' ? fy : W - fy - small);
-          }
+        var m0 = Math.round(every / fine);
+        var ladder = s.steps.filter(function(step) { return step < every * (1 - 1e-9) && step > fine * (1 - 1e-9); }).map(function(step) { return Math.round(step / fine); });
+        var up = side === 'front' ? 1 : -1, base = side === 'front' ? 0 : w;
+        var dir = e.from === 'right' ? -1 : 1, zero = dir > 0 ? margin : L - margin;
+        var tall = function(k) {
+          if (k % m0 === 0) return p.tick;
+          for (var i = 0; i < ladder.length; i++) if (k % ladder[i] === 0) return p.tick * (1 - 0.55 * (i + 1) / ladder.length);
+          return p.tick * 0.45;
+        };
+        var ticks = [], numbers = [];
+        for (var k = 0; k <= n; k++) {
+          var x = zero + dir * k * gap;
+          // Not on the edge that is burned itself.
+          if (!(edge && (x < 0.02 || x > L - 0.02))) ticks.push({ x: x, h: tall(k) });
+          if (e.numbers !== false && k % m0 === 0) numbers.push({ x: x, str: s.says(k * fine) });
         }
-      } else if (den >= 2) notes.push('the fractions need a Smallest Division of 1/' + den + ' in or finer');
-      if (e.name) {
-        var name = write(s.title, cap * 0.8), ny = room + cap * 0.3;
-        put(name, dir > 0 ? Math.max(zero, 0.5) : Math.min(zero, L - 0.5) - name.w, side === 'front' ? ny : W - ny - cap * 0.8);
-        room = ny + cap * 0.8;
-      }
-      stack[side] = room;
-      about.push((side === 'front' ? 'Front' : 'Back') + ' edge: ' + s.name + ', to ' + s.names[at] + ', from the ' + (dir > 0 ? 'left' : 'right'));
-    });
+        // From the left, whichever end it counts from, up one and down the next.
+        ticks.sort(function(a, b) { return a.x - b.x; });
+        if (side === 'back') ticks.reverse();
+        var thick = (strands - 1) * across / 2 + half;
+        ticks.forEach(function(t, i) {
+          boxes.push({ x0: t.x - thick, x1: t.x + thick, y0: Math.min(base, base + up * t.h) - half, y1: Math.max(base, base + up * t.h) + half, what: side });
+          if (dry) return;
+          var path = [];
+          for (var j = 0; j < strands; j++) {
+            var x = t.x + (j - (strands - 1) / 2) * across, foot = { x: x, y: base }, head = { x: x, y: base + up * t.h };
+            if ((i + j) % 2) path.push(head, foot); else path.push(foot, head);
+          }
+          marks.lines.push(path);
+        });
+        ticked += ticks.length;
+        inner[side] = p.tick;
 
-    var heading = title ? write(title, cap * 1.2) : null;
-    if (stack.front + stack.back + (heading ? cap * 1.8 : sides.length > 1 ? cap * 0.3 : 0) > W + 1e-6) {
-      throw new Error('The Width is too small for these marks: make it wider, or the ticks and numbers smaller.');
+        var room = p.tick;
+        if (e.numbers !== false) {
+          var y = side === 'front' ? p.tick + cap * 0.4 : w - p.tick - cap * 1.4;
+          numbers.forEach(function(nb) {
+            var label = write(nb.str, cap), x = nb.x - label.w / 2;
+            if (x < 0.3 || x + label.w > L - 0.3) return;   // no room at the end
+            place(label, x, y, side, side);
+          });
+          room += cap * 1.4;
+        }
+        // 1/2, 1/4, 3/8: each under its own tick, as small as its room.
+        var den = s.fractions ? Number(e.fractions) || 0 : 0;
+        if (den >= 2 && whole(1 / den, fine)) {
+          var per = Math.round(1 / den / fine), inch = Math.round(1 / fine);
+          var small = Math.min(cap * 0.6, s.unit / den * 0.85 / (write(den === 2 ? '1/2' : den === 4 ? '3/4' : '7/8', 10).w / 10));
+          if (small < 0.8) notes.push('the fractions are too small to burn at this size');
+          else {
+            for (var f = per; f <= n; f += per) {
+              if (f % inch === 0) continue;
+              var top = (f / per) % den, d = gcd(top, den), mark = write(top / d + '/' + den / d, small);
+              var fx = zero + dir * f * gap - mark.w / 2, fy = tall(f) + small * 0.35;
+              if (fx < 0.3 || fx + mark.w > L - 0.3) continue;
+              place(mark, fx, side === 'front' ? fy : w - fy - small, side, side);
+            }
+          }
+        } else if (den >= 2) notes.push('the fractions need a Smallest Division of 1/' + den + ' in or finer');
+        if (e.name) {
+          // Scale Name Spacing from the end of the ruler, and from the furthest in of
+          // the ticks and numbers to the nearest of the name, as burned.
+          var spaced = p.nameGap != null, endGap = spaced ? Math.max(p.nameGap, 0.3) : 0.5;
+          var name = write(s.title, cap * 0.8), nx = dir > 0 ? Math.max(zero, endGap) : Math.min(zero, L - endGap) - name.w;
+          // (A beam more: the strokes' centres are half a beam inside what is burned.)
+          var from = spaced ? inner[side] + p.nameGap + beam : room + cap * 0.3 + (side === 'front' ? name.y0 : cap * 0.8 - name.y1);
+          place(name, nx, side === 'front' ? from - name.y0 : w - from - name.y1, side + ' name');
+        }
+        about.push((side === 'front' ? 'Front' : 'Back') + ' edge: ' + s.name + ', to ' + s.names[at] + ', from the ' + (dir > 0 ? 'left' : 'right'));
+      });
+      // The title: in the middle of the room between the edges' ticks and numbers.
+      if (title) {
+        var heading = writeTitle(title, titleCap), mid = (inner.front + w - inner.back) / 2;
+        place(heading, (L - heading.w) / 2, mid - (heading.y0 + heading.y1) / 2, 'title');
+      }
+      return { marks: marks, notes: notes, about: about, ticked: ticked, clash: clashOf(boxes, w) };
     }
-    if (heading) put(heading, (L - heading.w) / 2, (stack.front + W - stack.back) / 2 - cap * 0.6);
+    // The first two marks that overlap, or writing off the ruler.
+    function clashOf(boxes, w) {
+      var eps = 1e-6;
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i];
+        if (b.writing && (b.y0 + beam / 2 < -eps || b.y1 - beam / 2 > w + eps)) return [b.what, 'edge'];
+      }
+      var order = boxes.slice().sort(function(a, b) { return a.x0 - b.x0; }), open = [];
+      for (var j = 0; j < order.length; j++) {
+        var c = order[j];
+        open = open.filter(function(a) { return a.x1 > c.x0 + eps; });
+        for (var k = 0; k < open.length; k++) {
+          var a = open[k];
+          if (a.what !== c.what && a.y0 < c.y1 - eps && c.y0 < a.y1 - eps) return [a.what, c.what];
+        }
+        open.push(c);
+      }
+      return null;
+    }
+    // Says what would overlap, and the narrowest Width at which it all fits.
+    function tooNarrow(clash) {
+      var lo = W, hi = Math.max(W * 1.25, W + 1);
+      while (lay(hi, true).clash && hi < 5000) { lo = hi; hi = hi * 1.5 + 1; }
+      var fits = hi < 5000 || !lay(hi, true).clash;
+      if (fits) {
+        for (var i = 0; i < 40 && hi - lo > 0.0005; i++) { var mid = (lo + hi) / 2; if (lay(mid, true).clash) lo = mid; else hi = mid; }
+      }
+      var says = function(what) {
+        return what === 'title' ? 'the title' : what === 'edge' ? 'the edge of the ruler' : /name$/.test(what) ? 'the ' + what.split(' ')[0] + ' scale name'
+          : 'the ' + what + ' ticks and numbers';
+      };
+      var named = clash.some(function(what) { return /name$/.test(what); }), titled = clash.indexOf('title') >= 0;
+      var smaller = (named ? ['Scale Name Spacing'] : []).concat(titled ? ['Title Height'] : [], ['Tick Length', 'Number Height']);
+      var err = new Error('The Width is too small: ' + says(clash[0]) + ' would overlap ' + says(clash[1]) + '.' +
+        (fits ? ' It all fits at ' + (Math.ceil(hi * 10 - 1e-6) / 10).toFixed(1) + ' mm (' + (Math.ceil(hi / IN * 100 - 1e-6) / 100).toFixed(2) + ' in): make it that wide, or' : ' Make' ) +
+        ' the ' + smaller.slice(0, -1).join(', ') + ' or ' + smaller[smaller.length - 1] + ' smaller.');
+      // fields: the ones to change.
+      err.fields = ['Width'].concat(smaller.slice(0, smaller.length - 2));
+      return err;
+    }
+    var marks = laid.marks, notes = laid.notes, about = laid.about, ticked = laid.ticked;
     if (edge) edge.path = boxPath(0, 0, L, W, p.corner);
     if (missing.length) notes.push('the font has no ' + missing.join(' '));
     return finish({ kind: 'ruler', groups: [marks], edge: edge, about: about, notes: notes, ticks: ticked }, { x0: 0, y0: 0, x1: L, y1: W }, p);

@@ -5,7 +5,7 @@
 // clean. QuickLaser's identity (quicklaser/plugin.json) and its laser-only
 // layer (laser-only.js / .css) are put on here, in the built copy, as are its
 // Text tab (text/), its Test Grid tab (grid/), its Artwork tab (art/), its Ruler and Grid tabs (ruler/), its Fill (fill/), its
-// speed and length units (speed/, units/), its percent power (power/) and its Material Settings (material/), with their libraries (vendor/) and fonts (fonts/).
+// speed and length units (speed/, units/), its percent power (power/), its Material Settings (material/) and its Export (export/), with their libraries (vendor/) and fonts (fonts/).
 //
 //   node quicklaser/build.cjs
 //
@@ -70,7 +70,7 @@ function dialog() {
     '<span class="ql-version">v' + info.version + '</span>\n        ', 'unit badge');
   html = insertBefore(html, '\n<script>\n(function() {\n',
     '\n<style>\n' + read('quicklaser/laser-only.css') + read('quicklaser/text/text-tab.css') + read('quicklaser/grid/grid-tab.css') + read('quicklaser/art/art-tab.css') + read('quicklaser/ruler/ruler-tab.css') +
-      read('quicklaser/fill/fill-card.css') + read('quicklaser/material/material-card.css') + unitSwitchCss() + read('quicklaser/power/power-percent.css') + '</style>', 'dialog <script>');
+      read('quicklaser/fill/fill-card.css') + read('quicklaser/material/material-card.css') + unitSwitchCss() + read('quicklaser/power/power-percent.css') + read('quicklaser/export/export-menu.css') + '</style>', 'dialog <script>');
   html = insertBefore(html, '\n  init();\n})();\n',
     '\n' + read('quicklaser/laser-only.js') + read('quicklaser/cutter/cutter-laser.js') +
     '\n  var QL_VERSION = ' + JSON.stringify(info.version) + ', QL_ID = ' + JSON.stringify(info.id) + ';\n' +
@@ -85,6 +85,7 @@ function dialog() {
     read('quicklaser/ruler/ruler-core.cjs') + read('quicklaser/ruler/ruler-tab.js') +
     read('quicklaser/fill/scan-test.cjs') + read('quicklaser/fill/scan-offset.js') +
     read('quicklaser/fill/shape-fill.cjs') + read('quicklaser/fill/shapes.js') +
+    read('quicklaser/export/export-core.cjs') + read('quicklaser/export/export-menu.js') +
     read('quicklaser/sidebar.js') + read('quicklaser/launch.js'), 'init() call');
   // When the page's scripts began, for launch.js to time the opening from.
   return '<script>window.qlOpenedAt = performance.now();</script>\n' + html;

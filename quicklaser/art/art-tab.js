@@ -389,5 +389,8 @@
       HELP_ORDER.splice(HELP_ORDER.indexOf('cutter'), 0, 'art');
     } catch (e) { console.warn('[QuickLaser] no Help for Artwork:', e); }
 
-    return { core: core, render: render, fills: fills, use: use, settings: settings };
+    // For Export: what is laid out now, or null.
+    function made() { render(); return job && Object.assign({ name: shared.name }, job); }
+
+    return { core: core, render: render, made: made, fills: fills, use: use, settings: settings };
   })();

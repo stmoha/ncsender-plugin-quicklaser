@@ -3,6 +3,11 @@
      choice. */
   .qlr-panel .qc-field:has(select.qc-select), .qlr-panel select.qc-select { min-width: 0; }
   #qlr-title { text-align: left; }
+  /* The title's row: room for its words and font, the style buttons as wide as they are. */
+  .qlr-panel .qlr-title-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+  /* The field a problem in the preview is about. */
+  .qlr-panel .qc-field.qlt-field-bad > label { color: var(--color-danger, #e74c3c); }
+  .qlr-panel .qc-field.qlt-field-bad :is(.qc-input, .qc-select, .nc-step) { border-color: var(--color-danger, #e74c3c) !important; }
   /* The edge's own fields: as many to a row as there is room for. */
   .qlr-panel .qlg-edge-row { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   /* Numbers, Scale Name: on or off. */
