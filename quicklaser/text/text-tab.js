@@ -218,7 +218,7 @@
             '<span class="qlt-group" id="qlt-style-group">' + tool('fill', 'Fill', 'Engrave the letters solid') + tool('outline', 'Outline', 'Trace the edge of each letter') + '</span>' +
           '</div>' +
           '<div class="qlt-editor" id="qlt-editor"></div>' +
-          '<p class="qc-mode-hint" id="qlt-hint">Select words to give them their own font and size (Ctrl+A for all). With only a cursor, a change applies to what you type next.</p>' +
+          '<p class="qc-mode-hint" id="qlt-hint">With only a cursor, a change applies to all the text. Select words or letters to give them their own font and size.</p>' +
         '</div>' +
         previewCard('qlt', 'text') +
         '<div class="qc-header-card">' +
@@ -565,30 +565,30 @@
     function applyFormat(name, value) {
       if (!quill) return;
       var range = quill.getSelection(true);
-      quill.format(name, value, 'user');
-      if (name !== 'align' && !range.length && quill.getText().trim()) {
-        say('This applies to what you type next. To change text that\u2019s there, select it first (Ctrl+A for all).');
+      // With words selected, a change is theirs; with only a cursor, it is the
+      // whole text's (and what is typed next).
+      if (range.length) quill.format(name, value, 'user');
+      else {
+        var all = quill.getLength();
+        if (name === 'align') quill.formatLine(0, all, 'align', value, 'user');
+        else {
+          if (all > 1) quill.formatText(0, all, name, value, 'user');
+          quill.format(name, value, 'user');
+        }
       }
       showFormat(name, value);
       renderSoon();
       saveSoon();
     }
-    var HINT = 'Select words to give them their own font and size (Ctrl+A for all). With only a cursor, a change applies to what you type next.';
-    var hintTimer = null;
-    function say(text) {
-      var el = section.querySelector('#qlt-hint');
-      clearTimeout(hintTimer);
-      el.textContent = text;
-      hintTimer = setTimeout(function() { el.textContent = HINT; }, 5000);
-    }
     var lastFormat = {};
-    // The toolbar shows what the selection has; blank where it's mixed.
+    // The toolbar shows what the selection has, or with only a cursor what
+    // the whole text has; blank where it's mixed.
     function showFormat(name, value) {
       if (!quill) return;
       var range = quill.getSelection();
-      var format = range ? quill.getFormat(range) : lastFormat;
+      var whole = quill.getLength() > 1 ? quill.getFormat(0, quill.getLength() - 1) : null;
+      var format = range && range.length ? quill.getFormat(range) : whole || (range ? quill.getFormat(range) : lastFormat);
       if (name && !(range && range.length)) { format = Object.assign({}, format); format[name] = value; }
-      if (!range && quill.getLength() > 1 && !name) format = quill.getFormat(0, 1);
       lastFormat = format;
       var one = function(v, fallback) { return Array.isArray(v) ? '' : v || fallback; };
       var font = one(format.qlfont, core.DEFAULTS.font);
@@ -795,7 +795,7 @@
 
     try {
       HELP_TOPICS.text = { name: 'Text', notes: [
-        'Type in the box. Select words to give them their own <strong>font</strong>, <strong>Letter Height</strong>, bold, italic, underline or style. With only a cursor, a change applies to what you type next; Ctrl+A selects everything.',
+        'Type in the box. With only a cursor, a change to the <strong>font</strong>, <strong>Letter Height</strong>, bold, italic, underline, style or alignment applies to all the text. Select words or letters to give them their own.',
         '<strong>Single line</strong> fonts are drawn with one stroke of the beam, the quickest for labels. Other fonts are <strong>Fill</strong> (engraved solid) or <strong>Outline</strong> (their edges traced).',
         '<strong>Fill Settings</strong>, in the Laser column, has <strong>Line Interval</strong> and <strong>Lines per Inch</strong>, two ways of saying how close the lines run (254 to the inch is 0.1 mm apart; fewer is faster and lighter), Bi-directional Fill, Cross-Hatch, Overscanning, Scan Angle and what is filled together, as in LightBurn.',
         'Under <strong>Overscan</strong>, Fill Settings says how much this machine needs to be at the Feed Rate when it starts to burn, worked out from its acceleration (grblHAL&rsquo;s <kbd>$120</kbd> and <kbd>$121</kbd>), with a button that sets it. With too little, a line starts and ends slower than the speed set; <kbd>M4</kbd> lowers the power to match, so it burns evenly, but the job runs slower than it says.',
