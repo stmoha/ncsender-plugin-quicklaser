@@ -23,7 +23,6 @@ function load(fields) {
     num: (id, def) => (els[id] && els[id].value !== '' ? Number(els[id].value) : def),
     updateCutterPreview: () => calls.push('preview'),
     updateCutterHint: () => { calls.push('hint'); if (els['qc-cut-hint']) els['qc-cut-hint'].innerHTML = 'QuickCut\'s'; },
-    validationRules: () => ({ 'qc-cut-target': { min: 0.1, max: 5000, label: 'Target Size' }, 'qc-cut-length': { min: 0.1, max: 5000, label: 'Cutting Length' } }),
     makeQuickCutGenerator,
     HELP_TOPICS: { cutter: { notes: [
       'A parting cut: one line <strong>Target Size</strong> in from the chosen edge.',
@@ -76,26 +75,21 @@ test('the buttons are relabelled with the preview, and the program says the same
 
 test('a Target Size of 0 cuts on the line zeroed, the edge of the cut on it', () => {
   const { box, els } = load({ 'qc-cut-axis': 'x', 'qc-cut-origin': 'front', 'qc-cut-target': '0', 'qc-cut-direction': 'conventional', 'qc-cut-hint': { innerHTML: '' } });
-  // The field takes 0; its limits are otherwise QuickCut's.
-  assert.equal(box.validationRules()['qc-cut-target'].min, 0);
-  assert.equal(box.validationRules()['qc-cut-target'].max, 5000);
-  assert.equal(box.validationRules()['qc-cut-length'].min, 0.1);
-  assert.equal(els['qc-cut-target'].min, '0');
-  // QuickCut's own generator refuses it.
-  assert.match(makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 0 })), /nothing to cut/);
+  // QuickCut's own field takes 0, in inches and in mm.
+  assert.equal([...read('config.html').matchAll(/'qc-cut-target': +\{ min: 0, /g)].length, 2);
   // Through the layer: the beam (0.2 wide) runs along X at Y 0.1, half a
   // beam into the waste, so the kerf's edge is on Y0.
   const g = box.makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 0 }));
-  assert.doesNotMatch(g, /nothing to cut|e-9/);
+  assert.doesNotMatch(g, /nothing to cut/);
   assert.match(g, /target 0mm/);
   const burns = g.split('\n').filter((l) => /^G1 X/.test(l));
   assert.ok(burns.length >= 1);
   for (const l of burns) assert.match(l, /Y0\.100\b/);
   // From the back, the other side of zero.
   assert.ok(box.makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 0, origin: 'back' })).split('\n').some((l) => /^G1 X.*Y-0\.100\b/.test(l)));
-  // Any other size is as QuickCut cuts it.
+  // Any other size is as QuickCut cuts it, but for the header.
   assert.equal(box.makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 25 })).replace(/\(Cut Direction: [^)]*\)/, ''),
-    makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 25 })).replace(/\(Cut Direction: [^)]*\)/, ''));
+    makeQuickCutGenerator(false).generateCutterProgram(cutter({ targetSize: 25 })).replace(/\(Finish Pass: [^)]*\)\n/, '').replace(/\(Cut Direction: [^)]*\)/, ''));
   // The hint says where it cuts.
   box.updateCutterHint();
   assert.match(els['qc-cut-hint'].innerHTML, /along <strong>X<\/strong> on <strong>Y0<\/strong>, the line you zeroed/);
@@ -104,17 +98,25 @@ test('a Target Size of 0 cuts on the line zeroed, the edge of the cut on it', ()
   assert.equal(els['qc-cut-hint'].innerHTML, 'QuickCut\'s');
 });
 
+test('a laser has no Finish Pass: not in the program, whatever was saved, nor in its header', () => {
+  const { box } = load();
+  const make = (more) => box.makeQuickCutGenerator(false).generateCutterProgram(cutter(more));
+  assert.equal(make({ finishAllowance: 0.05 }), make({}));
+  assert.doesNotMatch(make({ finishAllowance: 0.05 }), /Finish/i);
+  // The dialog hides the field by asking laserOn, which QuickLaser always answers yes.
+  assert.match(read('config.html'), /function noSpinTool\(\) \{ return !!penTool\(\) \|\| laserOn\(\); \}/);
+});
+
 test('help says it in a beam\'s words', () => {
   const { box } = load();
   const notes = box.HELP_TOPICS.cutter.notes.join(' ');
   assert.doesNotMatch(notes, /Both Ways|climb|conventional/i);
   assert.match(notes, /Back and Forth/);
-  assert.match(notes, /Target Size<\/strong> of 0 cuts on the line you zeroed/);
 });
 
 test('what the layer stands in for is still in QuickCut, and the Chamfer menu is hidden', () => {
   const html = read('config.html');
-  for (const name of ['function updateCutterPreview(', 'function updateCutterHint(', 'function validationRules(', 'function makeQuickCutGenerator(',
+  for (const name of ['function updateCutterPreview(', 'function updateCutterHint(', 'function makeQuickCutGenerator(',
     "'qc-cut-target':", 'id="qc-cut-dir"', 'data-dir="conventional"', 'data-dir="climb"', 'data-dir="both"', 'id="qc-cut-hint"', 'cutter: { name: \'Cutter\'',
     "'Cut Direction: ' + cutDirection", "var keepLabel = along ? 'keep · '", 'qc-split-more', 'qc-split-menu']) {
     assert.ok(html.includes(name), name);

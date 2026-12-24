@@ -1,7 +1,8 @@
 // QuickLaser's Test Grid: squares burned at stepped powers and speeds, to
 // find the settings for a material. Power goes up to the right, speed goes
 // down towards the back, so the gentlest square is front left and the
-// strongest back right. No DOM here, so the tests run it as it is; build.cjs
+// strongest back right. Swapped (p.swap), speed goes down to the right and
+// power up towards the back, the gentlest square still front left. No DOM here, so the tests run it as it is; build.cjs
 // puts it into the dialog after the Text tab, whose core it uses for the
 // labels and the fill lines.
 //
@@ -55,7 +56,8 @@ function makeQuickLaserGrid(text) {
     return null;
   }
 
-  // p: cols, rows, powerFrom, powerTo, feedFrom, feedTo, size, gap, mode
+  // p: cols (how many powers), rows (how many speeds), swap (speeds across
+  // and powers front to back, in place of the other way), powerFrom, powerTo, feedFrom, feedTo, size, gap, mode
   // ('engrave' or 'cut'), fill (the Fill settings) and beam (mm), passes, labels, labelPower,
   // labelFeed, title, imperial, origin, offsetX, offsetY, edge ('etch', 'cut' or
   // none), margin (mm), etchPower, etchFeed, cutPower, cutFeed, cutPasses.
@@ -63,15 +65,18 @@ function makeQuickLaserGrid(text) {
   function plan(p, font) {
     var wrong = check(p);
     if (wrong) throw new Error(wrong);
-    var s = p.size, pitch = s + p.gap, W = p.cols * pitch - p.gap, H = p.rows * pitch - p.gap;
+    var s = p.size, pitch = s + p.gap, swap = !!p.swap;
+    var W = (swap ? p.rows : p.cols) * pitch - p.gap, H = (swap ? p.cols : p.rows) * pitch - p.gap;
     var fill = text.fillSettings(p.fill);
     var powers = steps(p.powerFrom, p.powerTo, p.cols, 0);
-    var feeds = steps(p.feedFrom, p.feedTo, p.rows, p.imperial ? 1 : 0).reverse();   // fastest first: the front row
+    var feeds = steps(p.feedFrom, p.feedTo, p.rows, p.imperial ? 1 : 0).reverse();   // fastest first: the front row, or the left column
 
-    // Burned in this order: the front row first, each from low power to high.
+    // Burned in this order: the front row first, each from the left, its
+    // gentlest square, to the right.
     var cells = [];
-    feeds.forEach(function(feed, row) {
-      powers.forEach(function(power, col) {
+    (swap ? powers : feeds).forEach(function(rowValue, row) {
+      (swap ? feeds : powers).forEach(function(colValue, col) {
+        var power = swap ? rowValue : colValue, feed = swap ? colValue : rowValue;
         var x = col * pitch, y = row * pitch;
         var square = [{ x: x, y: y }, { x: x + s, y: y }, { x: x + s, y: y + s }, { x: x, y: y + s }];
         cells.push({ col: col, row: row, power: power, feed: feed, x: x, y: y, size: s,
@@ -82,7 +87,11 @@ function makeQuickLaserGrid(text) {
     });
 
     var labels = [], missing = [];
-    if (p.labels) label(p, font, { powers: powers, feeds: feeds, pitch: pitch, W: W, H: H }, labels, missing);
+    if (p.labels) {
+      var powerSide = { title: powerTitle(p), values: powers.map(function(v) { return powerText(v, p); }) };
+      var speedSide = { title: speedTitle(p), values: feeds.map(function(v) { return speedText(v, p); }) };
+      label(p, font, { across: swap ? speedSide : powerSide, up: swap ? powerSide : speedSide, pitch: pitch, W: W, H: H }, labels, missing);
+    }
 
     // Put the point picked of the whole block, labels, edge and all, at X0 Y0.
     var box = { x0: 0, y0: 0, x1: W, y1: H };
@@ -105,11 +114,12 @@ function makeQuickLaserGrid(text) {
     var move = function(path) { return path.map(function(q) { return { x: q.x + mx, y: q.y + my }; }); };
     cells.forEach(function(c) { c.x += mx; c.y += my; c.paths = c.paths.map(move); c.sweeps = c.sweeps.map(function(sweep) { return sweep.map(move); }); });
     if (edge) edge.path = move(edge.path);
-    return { cells: cells, labels: labels.map(move), edge: edge, missing: missing,
+    return { cells: cells, swap: swap, labels: labels.map(move), edge: edge, missing: missing,
       box: { x0: box.x0 + mx, y0: box.y0 + my, x1: box.x1 + mx, y1: box.y1 + my } };
   }
 
   // The speeds, powers and what was tested, as single line writing.
+  // g.across: the title and words of the columns; g.up: of the rows, front first.
   function label(p, font, g, out, missing) {
     var get = function() { return { font: font, fauxItalic: false }; };
     // One line from x = 0, its baseline at y = 0.
@@ -126,25 +136,25 @@ function makeQuickLaserGrid(text) {
     };
 
     var cap = Math.max(1.5, Math.min(4, p.size * 0.26));
-    var widest = Math.max.apply(null, g.powers.map(function(v) { return write(powerText(v, p), cap).w; }));
+    var widest = Math.max.apply(null, g.across.values.map(function(v) { return write(v, cap).w; }));
     if (widest > g.pitch * 0.9) cap *= g.pitch * 0.9 / widest;
     var off = Math.max(1, cap * 0.7);
 
-    g.powers.forEach(function(v, i) {
-      var t = write(powerText(v, p), cap);
+    g.across.values.forEach(function(v, i) {
+      var t = write(v, cap);
       put(t, i * g.pitch + p.size / 2 - t.w / 2, -off - cap);
     });
-    var across = write(powerTitle(p), cap);
+    var across = write(g.across.title, cap);
     put(across, g.W / 2 - across.w / 2, -off - cap * 2.9);
 
     var rowWidth = 0;
-    g.feeds.forEach(function(v, j) {
-      var t = write(speedText(v, p), cap);
+    g.up.values.forEach(function(v, j) {
+      var t = write(v, cap);
       if (t.w > rowWidth) rowWidth = t.w;
       put(t, -off - t.w, j * g.pitch + p.size / 2 - cap / 2);
     });
     // Turned a quarter, to read from front to back.
-    var up = write(speedTitle(p), cap);
+    var up = write(g.up.title, cap);
     var x = -off - rowWidth - cap * 0.9, y = g.H / 2 - up.w / 2;
     up.paths.forEach(function(path) { out.push(path.map(function(q) { return { x: x - q.y, y: y + q.x }; })); });
 
@@ -177,8 +187,8 @@ function makeQuickLaserGrid(text) {
     var power = range('power'), feed = range('feed'), fill = text.fillSettings(s.fill);
     var out = [comment('QuickLaser: Test Grid'),
       comment((cut ? 'Cut' : 'Engraved') + ' squares, ' + job.cells.length + ' of them'),
-      comment('Power across: S' + power.low + ' to S' + power.high),
-      comment('Speed: ' + feed.high + ' at the front to ' + feed.low + ' at the back, ' + unit + '/min'),
+      comment(job.swap ? 'Power: S' + power.low + ' at the front to S' + power.high + ' at the back' : 'Power across: S' + power.low + ' to S' + power.high),
+      comment(job.swap ? 'Speed across: ' + feed.high + ' to ' + feed.low + ', ' + unit + '/min' : 'Speed: ' + feed.high + ' at the front to ' + feed.low + ' at the back, ' + unit + '/min'),
       comment('Size: ' + num(job.box.x1 - job.box.x0) + ' x ' + num(job.box.y1 - job.box.y0) + unit),
       comment('Beam Width: ' + s.beam + unit),
       comment(cut ? 'Cut: each square\'s edge is traced' : 'Fill: ' + text.fillWords(fill)),

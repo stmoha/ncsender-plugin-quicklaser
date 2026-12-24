@@ -122,9 +122,9 @@ test('a tab not drawn while opening is drawn when it is picked', () => {
   const source = read('config.html');
   const from = source.indexOf('  function switchTab(target) {'), switching = source.slice(from, source.indexOf('\n  }\n', from));
   const skipped = [...read('quicklaser/launch.js').matchAll(/^ {4}(\w+) = later\('(\w+)', \1\);$/gm)];
-  assert.equal(skipped.length, 9);
+  assert.equal(skipped.length, 10);
   for (const [, draw, view] of skipped) {
-    assert.match(switching, new RegExp("target === '" + view + "'\\) (setTimeout\\()?" + draw + '\\b'), view);
+    assert.match(switching, new RegExp("target === '" + view + "'\\) (setTimeout\\(|\\{ updateCornerHint\\(\\); )?" + draw + '\\b'), view);
   }
 });
 
@@ -140,7 +140,8 @@ test('every tab and shape in the sidebar has been decided for a laser', () => {
   const tabs = [...new Set([...html.matchAll(/class="qc-nav-btn[^"]*"[^>]*?data-tab="([\w-]+)"/g)].map((m) => m[1]))];
   const kinds = [...new Set([...html.matchAll(/class="qc-nav-btn[^"]*"[^>]*?data-kind="([\w-]+)"/g)].map((m) => m[1]))];
   const laser = ['cutter', 'rectangle', 'circle', 'polygon', 'slot'];
-  const needsABit = Object.keys(new Function('return ' + /var LASER_NO_TABS = (\{[\s\S]*?\n  \});/.exec(html)[1])());
+  const needsABit = Object.keys(new Function('return ' + /var LASER_NO_TABS = (\{[\s\S]*?\n  \});/.exec(html)[1])())
+    .concat([...read('quicklaser/laser-only.js').matchAll(/LASER_NO_TABS\.(\w+) = '/g)].map((m) => m[1]));
   assert.deepEqual(tabs.filter((t) => !laser.includes(t) && !needsABit.includes(t)), [], 'new tab(s)');
   assert.deepEqual(kinds.filter((k) => !['rectangle', 'triangle', 'ellipse', 'polygon', 'star', 'trapezoid', 'arch'].includes(k)), [], 'new shape(s)');
 });
@@ -174,7 +175,7 @@ const CASES = {
 };
 
 test('every program generator has been decided for a laser', () => {
-  const needsABit = ['generateDrillProgram', 'generateKeyholeProgram', 'generatePlanerProgram', 'generateJointerProgram'];
+  const needsABit = ['generateDrillProgram', 'generateKeyholeProgram', 'generatePlanerProgram', 'generateJointerProgram', 'generateCornerProgram'];
   const unknown = Object.keys(makeQuickCutGenerator(false)).filter((k) =>
     /^generate\w*Program$/.test(k) && !/Chamfer/.test(k) && !needsABit.includes(k) && !CASES[k]);
   assert.deepEqual(unknown, [], 'new generator(s): add a case here, or list them as needing a bit');

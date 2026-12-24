@@ -60,6 +60,29 @@ test('power rises to the right and speed falls towards the back', () => {
   assert.deepStrictEqual(other.cells.map((c) => [c.power, c.feed]), job.cells.map((c) => [c.power, c.feed]));
 });
 
+test('speed on X: the same squares turned, the gentlest still front left', () => {
+  const job = G.plan({ ...base, swap: true }, font), plain = G.plan(base, font);
+  const line = (key, n) => job.cells.filter((c) => c[key] === n);
+  // 3 powers and 2 speeds: 2 columns of speeds, 3 rows of powers.
+  assert.deepStrictEqual(line('row', 0).map((c) => [c.power, c.feed]), [[100, 3000], [100, 500]]);
+  assert.deepStrictEqual(line('col', 0).map((c) => [c.power, c.feed]), [[100, 3000], [500, 3000], [900, 3000]]);
+  assert.ok(line('row', 0)[1].x > line('row', 0)[0].x && line('col', 0)[1].y > line('col', 0)[0].y);
+  const all = (j) => j.cells.map((c) => c.power + '/' + c.feed).sort();
+  assert.deepStrictEqual(all(job), all(plain));
+  assert.ok(Math.abs(job.box.x0) < 1e-9 && Math.abs(job.box.y0) < 1e-9);
+  const g = G.gcode(job, out);
+  assert.ok(g.includes('(Speed across: 3000 to 500, mm/min)') && g.includes('(Power: S100 at the front to S900 at the back)'));
+  job.cells.forEach((c, i) => assert.ok(g.includes(`(Square ${i + 1} of 6: S${c.power}, F${c.feed})`)));
+});
+
+test('one power at several speeds is a strip along Y, or along X with speed on X', () => {
+  const strip = (swap) => G.plan({ ...base, cols: 1, rows: 5, swap, labels: false }, font);
+  const size = (j) => [j.box.x1 - j.box.x0, j.box.y1 - j.box.y0].map((n) => +n.toFixed(6));
+  assert.deepStrictEqual(size(strip(false)), [10, 62]);
+  assert.deepStrictEqual(size(strip(true)), [62, 10]);
+  for (const j of [strip(false), strip(true)]) assert.ok(j.cells.every((c) => c.power === 100));
+});
+
 test('the point picked of the whole block, labels and all, is at X0 Y0', () => {
   const job = G.plan(base, font);
   assert.ok(Math.abs(job.box.x0) < 1e-9 && Math.abs(job.box.y0) < 1e-9);

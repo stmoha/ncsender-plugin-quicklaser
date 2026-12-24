@@ -39,11 +39,12 @@
     updatePolygonPreview = later('polygon', updatePolygonPreview);
     updateSlotPreview = later('slot', updateSlotPreview);
     updateCutterPreview = later('cutter', updateCutterPreview);
-    // A laser never shows these four tabs.
+    // A laser never shows these five tabs.
     updateKeyholePreview = later('keyhole', updateKeyholePreview);
     updateDrillPreview = later('drill', updateDrillPreview);
     updatePlanerPreview = later('planer', updatePlanerPreview);
     updateJointerPreview = later('jointer', updateJointerPreview);
+    updateCornerPreview = later('corner', updateCornerPreview);
 
     // Each -/+ button is named for screen readers from its field's label,
     // a search of the whole page per field: done once the dialog is shown.

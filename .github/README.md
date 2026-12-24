@@ -125,6 +125,7 @@ The lines use the Laser card's power, speed and passes. Each line is followed on
 
 A square for every pairing of speed and power, on a scrap of your material. Power rises to the right and speed falls towards the back, so the gentlest square is front left and the strongest back right.
 
+- **Power on X / Speed on X** picks which of the two runs along X. With Speed on X, speed falls to the right and power rises towards the back. How many powers and speeds there are stays the same, so a strip (one power at several speeds, or one speed at several powers) turns to fit the scrap without moving it.
 - **Engrave** fills the squares, with `M4` as text is engraved. **Cut** traces their edges, with `M3` as shapes are cut; raise **Passes** to test cutting through.
 - Set the range and number of each, the square size and the gap. Powers start at 10% to 100%. The labels burned beside the squares say powers in percent and speeds in the unit chosen for speeds.
 - **Burn Labels** writes the speeds, powers and an optional title beside the squares, at their own power and speed. They burn first.
