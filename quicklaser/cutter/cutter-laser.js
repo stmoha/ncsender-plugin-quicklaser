@@ -10,8 +10,8 @@
   // are QuickCut's, so programs and saved settings are as they were.
   //
   // Target Size 0: the cut on the line X or Y was zeroed on, the edge of the
-  // kerf on it as for any other size (the beam's centre half a beam into the
-  // waste), so nothing of the piece kept is burned.
+  // kerf on it as for any other size. QuickCut cuts it so (since 0.2.18); here
+  // the preview and the hint say it for a beam.
   var qlCutter = (function() {
     // Which way the beam runs, '+' or '-', as QuickCut's generator works it
     // out: Conventional runs + along the Cut Axis from a back zero (along X)
@@ -26,9 +26,6 @@
       var up = plus(axis, origin, dir);
       return axis === 'y' ? (up ? 'Front to Back' : 'Back to Front') : (up ? 'Left to Right' : 'Right to Left');
     }
-    // A Target Size of 0 is given to QuickCut's generator as this, which it
-    // takes (it refuses 0) and which comes out the same to the last place.
-    var NOTHING = 1e-9;
 
     // The buttons, each time QuickCut draws the preview (axis, edge or way changed).
     function relabel() {
@@ -45,13 +42,12 @@
     updateCutterPreview = function() {
       var out = qcPreview.apply(this, arguments);
       relabel();
-      // QuickCut says ? for a size it can't cut, and "keep · 0 mm deep" for
-      // the piece: what is kept is all that side of the line zeroed.
+      // QuickCut says "keep · 0 mm deep" for the piece: what is kept is all
+      // that side of the line zeroed.
       if (zero()) {
         var axis = $('qc-cut-axis').value;
         ROOT.querySelectorAll('#qc-cut-preview text').forEach(function(t) {
           if (/^keep · /.test(t.textContent)) t.textContent = 'cut on ' + (axis === 'y' ? 'X0' : 'Y0');
-          else if (/\?/.test(t.textContent)) t.textContent = t.textContent.replace('?', '0');
         });
       }
       return out;
@@ -68,26 +64,17 @@
         (dir === 'both' ? ' Back and Forth runs every other pass back, so there is no trip back.' : '');
       return out;
     };
-    // 0 is a size the field takes.
-    var qcRules = validationRules;
-    validationRules = function() {
-      var rules = qcRules.apply(this, arguments);
-      if (rules['qc-cut-target']) rules['qc-cut-target'] = Object.assign({}, rules['qc-cut-target'], { min: 0 });
-      return rules;
-    };
-    if ($('qc-cut-target')) $('qc-cut-target').setAttribute('min', '0');
-    // The program: 0 as NOTHING, and the header in the same words as the buttons.
+    // The program's header: the way in the same words as the buttons, and
+    // nothing of the Finish Pass, which a laser has none of.
     var qcGenerator = makeQuickCutGenerator;
     makeQuickCutGenerator = function() {
       var gen = qcGenerator.apply(this, arguments), cut = gen.generateCutterProgram;
       gen.generateCutterProgram = function(params) {
-        var p = params || {}, none = Number(p.targetSize) === 0 && !(p.chamfer && p.chamfer.width > 0);
-        var out = cut.apply(this, [none ? Object.assign({}, p, { targetSize: NOTHING }) : p].concat([].slice.call(arguments, 1)));
+        var p = params || {}, out = cut.apply(this, arguments);
         if (typeof out !== 'string') return out;
-        // Its header says the size in brackets: [target 1e-9mm + bit radius ...].
-        if (none) out = out.split('target ' + NOTHING).join('target 0');
         var axis = p.axis || 'x', origin = p.origin || (axis === 'x' ? 'front' : 'left');
-        return out.replace(/\(Cut Direction: (conventional|climb|both)\)/, function(all, dir) { return '(Cut Direction: ' + words(axis, origin, dir).toLowerCase() + ')'; });
+        return out.replace(/\(Finish Pass: none[^)]*\)\n/, '')
+          .replace(/\(Cut Direction: (conventional|climb|both)\)/, function(all, dir) { return '(Cut Direction: ' + words(axis, origin, dir).toLowerCase() + ')'; });
       };
       return gen;
     };
@@ -95,8 +82,7 @@
     var help = HELP_TOPICS.cutter;
     if (help) help.notes = help.notes.map(function(n) {
       if (/Both Ways/.test(n)) return '<strong>Cut Direction</strong> is the way the beam runs along the cut, as its buttons say. <strong>Back and Forth</strong> runs every other pass back from where the last ended, to save the trip back. Tap the arrow in the preview to switch.';
-      if (/Target Size/.test(n) && /parting cut/.test(n)) return n + ' A <strong>Target Size</strong> of 0 cuts on the line you zeroed.';
       return n;
     });
-    return { plus: plus, words: words, NOTHING: NOTHING };
+    return { plus: plus, words: words };
   })();

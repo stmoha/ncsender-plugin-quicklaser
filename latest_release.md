@@ -1,6 +1,13 @@
 ## What's Changed
 
 ### ✨ New Features
-- **T-bone Along** on the Rectangle: with T-bone corner relief you can now pick which way the notches run. **Long Side** (the default, as before) runs the bit on along the longer edges; **Width** or **Height** runs it along that side whatever the size. The preview shows where the notches land, and it works on Inside cuts and Pockets, turned shapes and patterns.
+- **Cutter Finish Pass**: an optional slim last pass (off by default). The depth passes stay that far into the waste, then one full-depth pass cuts the kept edge, so a pass that bent into the piece can't leave a step on it. The run note shows how much time it adds, or would add.
+- **Cutter Target Size 0**: puts the bit's edge exactly on a line through the origin, for trimming to a line you zeroed on.
 
-![T-bone Along on the Rectangle tab](https://raw.githubusercontent.com/siganberg/ncsender-plugin-quickcut/main/docs/images/tbone-along.png)
+### 🔧 Improvements
+- **Honeycomb X Count counts columns**, the shifted ones included, as Y Count counts rows. X Count 2 now cuts two columns, not three. Saved patterns load as they cut before.
+- **Depth of Cut follows Total Depth**: entering a Total Depth smaller than Depth of Cut fills Depth of Cut again.
+- **No Finish Pass for a pen, drag knife or laser** on Cutter and Corner: the field is hidden and the program skips it.
+
+### 🐛 Bug Fixes
+- **Star reopens as Star**: opening QuickCut again on the Star tab showed Polygon's fields under a Star title. Thanks to stmoha for finding it.

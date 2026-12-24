@@ -11,6 +11,9 @@
   bitToolInfo = function() { return { type: '', name: '', fluteMm: 0 }; };
   bitToolNumber = function() { return 0; };
   state.laserPick = true;
+  // QuickCut's Corner Radius: its depth and finishing passes are a bit's, and it
+  // has no laser fields. Hidden, as Drill and the others are.
+  LASER_NO_TABS.corner = 'Corner rounds the stock with a bit, in depth passes and a finishing pass.';
 
   // QuickCut's words, for a laser. Only phrases that mean the tool ("a bit"
   // may just mean "a little").
@@ -35,7 +38,7 @@
     (function() {
       // A help note without its bit-only parts, or '' if nothing is left.
       var laserNote = function(n) {
-        if (n.indexOf(HELP_CHAMFER) === 0) return '';
+        if (n.indexOf(HELP_CHAMFER) === 0 || /^<strong>Finish Pass</.test(n)) return '';
         [HELP_DEPTH, HELP_CORNER_RELIEF, HELP_TABS].forEach(function(part) { n = n.split(part).join(''); });
         n = n.replace(/, going back and forth one (<strong>)?Depth of Cut(<\/strong>)? at a time/, '')
           .replace(/; (<strong>)?Corner Relief(<\/strong>)? doesn(’|'|&rsquo;)t apply/, '');
@@ -57,7 +60,7 @@
       var quickCutTips = helpTips;
       helpTips = function(tips) {
         // Not the hidden Tool card's: there's no tool table here.
-        return quickCutTips(tips.filter(function(t) { return !/tool table/i.test(t.tip); })
+        return quickCutTips(tips.filter(function(t) { return !/tool table/i.test(t.tip) && t.name !== 'Finish Pass'; })
           .map(function(t) { return { name: beamWords(t.name), tip: beamWords(t.tip) }; }));
       };
       HELP_SHARED.tool = { title: 'Laser and saving', notes: [
