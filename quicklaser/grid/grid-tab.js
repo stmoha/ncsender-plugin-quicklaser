@@ -5,7 +5,7 @@
   var qlGrid = (function() {
     var core = makeQuickLaserGrid(qlText.core), ui = qlText.ui;
     var job = null, saved = null, filled = false, labelFont = null;
-    var renderTimer = null, saveTimer = null, renderRun = 0, mode = 'engrave', edge = 'none';
+    var renderTimer = null, saveTimer = null, renderRun = 0, mode = 'engrave', edge = 'none', swap = false;
     // The fields of the card's edge: which of Etch and Cut Out shows each.
     var EDGE_FIELDS = { epower: 'etch', efeed: 'etch', cpower: 'cut', cfeed: 'cut', cpasses: 'cut', margin: 'etch cut' };
 
@@ -30,7 +30,8 @@
       '<div class="qc-panel qlt-panel"><div class="qlt-stack">' +
         '<div class="qc-header-card">' +
           '<h4 class="qc-header-card-title">Squares</h4>' +
-          '<div class="qlt-toolbar"><span class="qlt-group">' + tool('engrave', 'Engrave', 'Fill each square, as text and pockets are engraved') + tool('cut', 'Cut', 'Trace each square’s edge, as shapes are cut') + '</span></div>' +
+          '<div class="qlt-toolbar"><span class="qlt-group">' + tool('engrave', 'Engrave', 'Fill each square, as text and pockets are engraved') + tool('cut', 'Cut', 'Trace each square’s edge, as shapes are cut') + '</span>' +
+            '<span class="qlt-group">' + tool('power-x', 'Power on X', 'Power rises to the right; speed falls towards the back') + tool('speed-x', 'Speed on X', 'Speed falls to the right; power rises towards the back') + '</span></div>' +
           '<div class="qc-row-3">' +
             number('pfrom', 'Power From (%)', 'data-power min="1" max="100" step="1"', 'The power of the left column, as a percent of the laser&rsquo;s full power.') +
             number('pto', 'Power To (%)', 'data-power min="1" max="100" step="1"', 'The power of the right column, as a percent of the laser&rsquo;s full power.') +
@@ -83,7 +84,7 @@
       // 10% to 100% of the laser's full power.
       var imp = state.isImperial, most = qlPower.full();
       return {
-        mode: 'engrave', cols: 5, rows: 5, powerFrom: Math.round(most * 0.1), powerTo: most,
+        mode: 'engrave', swap: false, cols: 5, rows: 5, powerFrom: Math.round(most * 0.1), powerTo: most,
         feedFrom: imp ? 20 * 25.4 : 500, feedTo: imp ? 120 * 25.4 : 3000,
         size: imp ? 9.525 : 10, gap: imp ? 3.175 : 3,
         labels: true, labelPower: Math.round(most * 0.2), labelFeed: imp ? 40 * 25.4 : 1000,
@@ -97,6 +98,7 @@
     function fill(s) {
       s = Object.assign(defaults(), s);
       setMode(s.mode);
+      setSwap(s.swap);
       [['cols', s.cols], ['rows', s.rows],
         ['size', shown(s.size)], ['gap', shown(s.gap)],
         ['title', s.title || ''], ['offx', shown(s.offsetX || 0)], ['offy', shown(s.offsetY || 0)],
@@ -122,7 +124,7 @@
       };
       var beam = displayToMm(num('qc-laser-beam', 0));
       return {
-        mode: mode, cols: v('cols'), rows: v('rows'), powerFrom: v('pfrom'), powerTo: v('pto'), feedFrom: v('ffrom'), feedTo: v('fto'),
+        mode: mode, swap: swap, cols: v('cols'), rows: v('rows'), powerFrom: v('pfrom'), powerTo: v('pto'), feedFrom: v('ffrom'), feedTo: v('fto'),
         size: qlLength.mm('qlg-size'), gap: qlLength.mm('qlg-gap'), fill: qlFill.get(),
         beam: beam > 0 ? beam : 0.1, passes: Math.max(1, Math.floor(num('qc-laser-passes', 1))),
         labels: el('labels').checked, labelPower: v('lpower'), labelFeed: v('lfeed'), title: el('title').value,
@@ -136,7 +138,7 @@
     function settings() {
       var v = values();
       return {
-        mode: v.mode, cols: v.cols, rows: v.rows, powerFrom: v.powerFrom, powerTo: v.powerTo,
+        mode: v.mode, swap: v.swap, cols: v.cols, rows: v.rows, powerFrom: v.powerFrom, powerTo: v.powerTo,
         feedFrom: displayToMm(v.feedFrom), feedTo: displayToMm(v.feedTo), size: v.size, gap: v.gap,
         labels: v.labels, labelPower: v.labelPower, labelFeed: displayToMm(v.labelFeed), title: v.title,
         origin: v.origin, offsetX: v.offsetX, offsetY: v.offsetY,
@@ -160,6 +162,28 @@
       el('cut').setAttribute('aria-pressed', mode === 'cut' ? 'true' : 'false');
       section.classList.toggle('qlg-cutting', mode === 'cut');   // nothing to fill
     }
+    // Which of the two runs along X. How many powers and how many speeds stay
+    // as they are: only which is the columns and which the rows changes.
+    function setSwap(value) {
+      swap = !!value;
+      el('power-x').setAttribute('aria-pressed', swap ? 'false' : 'true');
+      el('speed-x').setAttribute('aria-pressed', swap ? 'true' : 'false');
+      name('cols', swap ? 'Rows' : 'Columns', 'How many powers to try.');
+      name('rows', swap ? 'Columns' : 'Rows', 'How many speeds to try.');
+      name('pfrom', '', 'The power of the ' + (swap ? 'front row' : 'left column') + ', as a percent of the laser’s full power.');
+      name('pto', '', 'The power of the ' + (swap ? 'back row' : 'right column') + ', as a percent of the laser’s full power.');
+      name('ffrom', '', 'The slowest Feed Rate to try: the ' + (swap ? 'right column.' : 'back row.'));
+      name('fto', '', 'The fastest Feed Rate to try: the ' + (swap ? 'left column.' : 'front row.'));
+    }
+    // A field's label (kept when '') and tooltip.
+    function name(id, label, title) {
+      el(id).title = title;
+      if (!label) return;
+      section.querySelector('label[for="qlg-' + id + '"]').textContent = label;
+      el(id).closest('.qc-field').querySelectorAll('button[aria-label]').forEach(function(b) {
+        b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/Columns|Rows/, label));
+      });
+    }
     function labelFields() {
       ['lpower', 'lfeed', 'title'].forEach(function(id) { el(id).disabled = !el('labels').checked; });
     }
@@ -173,6 +197,7 @@
     ['none', 'etch', 'cut'].forEach(function(id) { el('edge-' + id).addEventListener('click', function() { setEdge(id); changed(); }); });
     var originAt = ui.originPicker(section, 'qlg', 'front-left', changed);
     ['engrave', 'cut'].forEach(function(id) { el(id).addEventListener('click', function() { setMode(id); changed(); }); });
+    [['power-x', false], ['speed-x', true]].forEach(function(b) { el(b[0]).addEventListener('click', function() { setSwap(b[1]); changed(); }); });
     el('labels').addEventListener('change', function() { labelFields(); changed(); });
     ['pfrom', 'pto', 'cols', 'rows', 'ffrom', 'fto', 'size', 'gap', 'lpower', 'lfeed', 'title', 'offx', 'offy'].concat(Object.keys(EDGE_FIELDS)).forEach(function(id) {
       ['input', 'change'].forEach(function(ev) { el(id).addEventListener(ev, changed); });
@@ -302,7 +327,8 @@
 
     try {
       HELP_TOPICS.testgrid = { name: 'Test Grid', notes: [
-        'Burns a square for every pairing of speed and power: <strong>power</strong> rises to the right, <strong>speed</strong> falls towards the back, so the gentlest square is front left.',
+        'Burns a square for every pairing of speed and power: <strong>power</strong> rises to the right, <strong>speed</strong> falls towards the back, so the gentlest square is front left. <strong>Speed on X</strong> turns it: speed falls to the right and power rises towards the back.',
+        'For one power at several speeds, set the powers&rsquo; <strong>Columns</strong> (<strong>Rows</strong> with Speed on X) to 1: it burns at Power From, in a strip along Y, or along X with <strong>Speed on X</strong>. One speed at several powers works the same way.',
         '<strong>Engrave</strong> fills the squares (with M4, as text is engraved). <strong>Cut</strong> traces their edges (with M3, as shapes are cut): raise <strong>Passes</strong> to test cutting through.',
         'The labels are burned first, at their own power and speed.',
         '<strong>Card Edge</strong> can <strong>Etch</strong> a line round the whole test, or <strong>Cut Out</strong> the card, after everything else is burned. Each keeps its own power and speed, and Cut Out its own passes.',
