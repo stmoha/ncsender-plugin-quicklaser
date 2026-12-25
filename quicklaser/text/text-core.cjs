@@ -184,7 +184,7 @@ function makeQuickLaserText() {
   var DEFAULTS = { font: 'roboto', cap: 10, style: 'fill' };
 
   // The editor's Delta as paragraphs of characters, each with its format.
-  // A line's alignment is on the newline that ends it.
+  // A line's alignment (across, and up and down) is on the newline that ends it.
   function paragraphsFromDelta(ops) {
     var paragraphs = [], chars = [];
     (ops || []).forEach(function(op) {
@@ -199,7 +199,7 @@ function makeQuickLaserText() {
       };
       for (var ch of op.insert) {
         if (ch === '\n') {
-          paragraphs.push({ align: a.align === 'center' || a.align === 'right' ? a.align : 'left', cap: format.cap, chars: chars });
+          paragraphs.push({ align: a.align === 'center' || a.align === 'right' ? a.align : 'left', middle: a.qlvalign === 'middle', cap: format.cap, chars: chars });
           chars = [];
         } else chars.push(Object.assign({ ch: ch === '\t' ? ' ' : ch }, format));
       }
@@ -208,6 +208,28 @@ function makeQuickLaserText() {
     // The editor's own last newline adds no line.
     while (paragraphs.length && !paragraphs[paragraphs.length - 1].chars.length) paragraphs.pop();
     return paragraphs;
+  }
+
+  // How far up each letter height in a line goes (by height) so that what is
+  // seen of it is centred on the tallest letters. Those stay where they are,
+  // and letters of one height keep one baseline. By the drawn letters, not the
+  // letter height: a script's capitals reach below the baseline.
+  function middleLifts(line, drawn) {
+    var ink = {}, top = 0, lift = {};
+    line.glyphs.forEach(function(g, i) {
+      drawn[i].forEach(function(path) {
+        path.forEach(function(p) {
+          var k = ink[g.cap] || (ink[g.cap] = { y0: p.y, y1: p.y });
+          if (p.y < k.y0) k.y0 = p.y;
+          if (p.y > k.y1) k.y1 = p.y;
+          if (g.cap > top) top = g.cap;
+        });
+      });
+    });
+    Object.keys(ink).forEach(function(cap) {
+      lift[cap] = (ink[top].y0 + ink[top].y1 - ink[cap].y0 - ink[cap].y1) / 2;
+    });
+    return lift;
   }
 
   // Sets the text out. getFont(id, bold, italic) gives { font, fauxItalic }.
@@ -233,7 +255,7 @@ function makeQuickLaserText() {
         var scale = c.cap / font.capUnits;
         if (prev && prev.font === font && prev.cap === c.cap) x += font.kerning(prev.ch, ch) * scale;
         var advance = font.advance(ch === ' ' ? ' ' : ch) * scale;
-        if (ch !== ' ' && ch !== ' ') glyphs.push({ font: font, ch: ch, x: x, scale: scale, slant: got.fauxItalic ? 0.21 : 0, fill: !font.stroke && c.style === 'fill', stroke: font.stroke });
+        if (ch !== ' ' && ch !== ' ') glyphs.push({ font: font, ch: ch, cap: c.cap, x: x, scale: scale, slant: got.fauxItalic ? 0.21 : 0, fill: !font.stroke && c.style === 'fill', stroke: font.stroke });
         if (c.underline) {
           var fill = !font.stroke && c.style === 'fill';
           if (bar && bar.fill === fill && bar.cap === c.cap && Math.abs(bar.end - x) < c.cap) bar.end = x + advance;
@@ -244,7 +266,7 @@ function makeQuickLaserText() {
         x += c.cap * track;
         prev = { font: font, cap: c.cap, ch: ch };
       });
-      return { align: par.align, width: width, cap: cap, y: baseline, glyphs: glyphs, bars: bars };
+      return { align: par.align, middle: par.middle, width: width, cap: cap, y: baseline, glyphs: glyphs, bars: bars };
     });
 
     var widest = lines.reduce(function(m, l) { return Math.max(m, l.width); }, 0);
@@ -254,16 +276,21 @@ function makeQuickLaserText() {
         var shift = line.align === 'center' ? (widest - line.width) / 2 : line.align === 'right' ? widest - line.width : 0;
         // shapes: the same contours as fill, letter by letter.
         var out = { fill: [], outline: [], strokes: [], shapes: [] };
-        line.glyphs.forEach(function(g) {
-          var paths = g.font.paths(g.ch, tol / g.scale).map(function(path) {
+        var drawn = line.glyphs.map(function(g) {
+          return g.font.paths(g.ch, tol / g.scale).map(function(path) {
             return path.map(function(p) { return { x: shift + g.x + (p.x + p.y * g.slant) * g.scale, y: line.y + p.y * g.scale }; });
           });
+        });
+        var lift = line.middle ? middleLifts(line, drawn) : {};
+        line.glyphs.forEach(function(g, i) {
+          var up = lift[g.cap] || 0, paths = drawn[i];
+          if (up) paths.forEach(function(path) { path.forEach(function(p) { p.y += up; }); });
           var into = g.stroke ? out.strokes : g.fill ? out.fill : out.outline;
           into.push.apply(into, paths);
           if (g.fill && !g.stroke && paths.length) out.shapes.push(paths);
         });
         line.bars.forEach(function(b) {
-          var y = line.y - b.cap * 0.22, t = b.cap * 0.09, a = shift + b.x, z = shift + b.end;
+          var y = line.y + (lift[b.cap] || 0) - b.cap * 0.22, t = b.cap * 0.09, a = shift + b.x, z = shift + b.end;
           if (b.stroke) out.strokes.push([{ x: a, y: y }, { x: z, y: y }]);
           // Anticlockwise or clockwise as the font's own outlines, either
           // fills; drawn clockwise, as TrueType's outer contours are.

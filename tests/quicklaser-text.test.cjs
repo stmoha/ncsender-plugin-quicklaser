@@ -92,6 +92,24 @@ test('the editor\'s delta becomes lines with their formats', () => {
   assert.equal(T.paragraphsFromDelta([{ insert: '\n' }]).length, 0);
 });
 
+test('Centre up and down: letters of different heights are centred on the tallest, by what is drawn', () => {
+  const lay = (valign, words) => T.layout(T.paragraphsFromDelta([
+    ...words.map(([insert, qlsize, more]) => ({ insert, attributes: { qlfont: 'dancing-script', qlsize, ...more } })),
+    { insert: '\n', attributes: valign ? { qlvalign: valign } : {} }
+  ]), getFont, {}).lines[0].shapes.map(extent);
+  const mid = (...e) => (Math.min(...e.map((k) => k.y0)) + Math.max(...e.map((k) => k.y1))) / 2;
+  const apb = [['A', '20'], ['P', '30'], ['B', '20']];
+  const [a0, p0, b0] = lay(null, apb), [a, p, b] = lay('middle', apb);
+  assert.ok(mid(p0) - mid(a0, b0) > 3, 'on one baseline the small letters sit low');
+  assert.deepEqual(p, p0, 'the tallest stays where it was');
+  near(mid(a, b), mid(p), 1e-6, 'the small ones are centred on it');
+  near(a.y0 - a0.y0, b.y0 - b0.y0, 1e-9, 'and keep one baseline between them');
+  const u = [['P', '30'], ['A', '20', { underline: true }]], u0 = lay(null, u), u1 = lay('middle', u);
+  near(u1[2].y0 - u0[2].y0, u1[1].y0 - u0[1].y0, 1e-9, 'an underline goes with its letters');
+  assert.deepEqual(lay('middle', [['Ag ', '20']]), lay(null, [['Ag ', '20']]), 'one height: nothing moves');
+  assert.deepEqual(lay('middle', [['  ', '20']]), []);
+});
+
 test('lines stack downwards and line up as asked', () => {
   const ops = (align) => [{ insert: 'HHHH' }, { insert: '\n', attributes: { align } }, { insert: 'H' }, { insert: '\n', attributes: { align } }];
   const at = (align) => {
