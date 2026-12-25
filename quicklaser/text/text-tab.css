@@ -45,6 +45,7 @@
   .qlt-editor .ql-editor { min-height: 84px; max-height: 220px; overflow-y: auto; font-family: "qlt-roboto", sans-serif; font-size: 24px; line-height: 1.35; font-synthesis: style; }
   .qc-content .qlt-editor .ql-editor p { margin: 0; line-height: 1.35; }
   /* ncSender turns text selection off page-wide; keep it on in here. */
+  .qlt-editor .ql-editor [data-qlvalign="middle"] span { vertical-align: middle; }
   .qlt-editor .ql-editor, .qlt-editor .ql-editor * { -webkit-user-select: text; user-select: text; }
   .qlt-editor .ql-editor.ql-blank::before { color: var(--color-text-secondary); font-style: normal; }
   .qlt-editor .ql-editor [data-look="outline"] { -webkit-text-stroke: 1px currentColor; -webkit-text-fill-color: transparent; }

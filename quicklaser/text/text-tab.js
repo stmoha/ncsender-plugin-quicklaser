@@ -197,6 +197,7 @@
       var w = [16, a === 'center' ? 10 : 10, a === 'center' ? 14 : 14];
       return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M' + x[0] + ' 7h' + w[0] + 'M' + x[1] + ' 12h' + w[1] + 'M' + x[2] + ' 17h' + w[2] + '"/></svg>';
     };
+    var middleIcon = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20" stroke-width="1.5" stroke-dasharray="2 3"/><path d="M4 16V8h3.5v8zM10.5 20V4h4v16zM17.5 16V8H21v8z"/></svg>';
     var section = document.createElement('section');
     section.className = 'qc-content';
     section.setAttribute('data-view', 'text');
@@ -215,6 +216,7 @@
           '<div class="qlt-toolbar">' +
             '<span class="qlt-group">' + tool('bold', '<b>B</b>', 'Bold') + tool('italic', '<i>I</i>', 'Italic') + tool('underline', '<u>U</u>', 'Underline') + '</span>' +
             '<span class="qlt-group">' + tool('left', alignIcon('left'), 'Align left') + tool('center', alignIcon('center'), 'Align centre') + tool('right', alignIcon('right'), 'Align right') + '</span>' +
+            '<span class="qlt-group">' + tool('middle', middleIcon, 'Centre up and down: letters of different heights in a line are centred on the tallest, instead of standing on one baseline') + '</span>' +
             '<span class="qlt-group" id="qlt-style-group">' + tool('fill', 'Fill', 'Engrave the letters solid') + tool('outline', 'Outline', 'Trace the edge of each letter') + '</span>' +
           '</div>' +
           '<div class="qlt-editor" id="qlt-editor"></div>' +
@@ -380,17 +382,19 @@
     // after the dialog closes, so they use nothing from this opening of it.
     function registerFormats() {
       var Parchment = window.Quill.import('parchment');
-      var make = function(name, show) {
+      var make = function(name, show, scope) {
         var Format = class extends Parchment.Attributor {
           add(node, value) { if (!super.add(node, value)) return false; show(node, value); return true; }
           remove(node) { super.remove(node); show(node, null); }
         };
         var registered = {};
-        registered['formats/' + name] = new Format(name, 'data-' + name, { scope: Parchment.Scope.INLINE });
+        registered['formats/' + name] = new Format(name, 'data-' + name, { scope: scope || Parchment.Scope.INLINE });
         window.Quill.register(registered, true);
       };
       make('qlfont', function(node, id) { node.style.fontFamily = id ? '"qlt-' + id + '", ' + (/script/.test(id) ? 'cursive' : /serif/.test(id) ? 'serif' : 'sans-serif') : ''; });
       make('qlsize', function(node, mm) { node.style.fontSize = mm ? Math.max(13, Math.min(96, mm * 2.4)) + 'px' : ''; });
+      // On the line, as its alignment is; text-tab.css shows it.
+      make('qlvalign', function() {}, Parchment.Scope.BLOCK);
       make('qlstyle', function(node, style) { if (style) node.setAttribute('data-look', style); else node.removeAttribute('data-look'); });
     }
 
@@ -529,7 +533,7 @@
         .then(function() { return Promise.all([loadFont(core.DEFAULTS.font)].concat(fontsIn(saved && saved.doc).map(loadFont))); })
         .then(function() {
           quill = new window.Quill(section.querySelector('#qlt-editor'), {
-            formats: ['bold', 'italic', 'underline', 'align', 'qlfont', 'qlsize', 'qlstyle'],
+            formats: ['bold', 'italic', 'underline', 'align', 'qlvalign', 'qlfont', 'qlsize', 'qlstyle'],
             modules: { toolbar: false, history: { userOnly: true } },
             placeholder: 'Type your text…'
           });
@@ -566,7 +570,7 @@
       if (!quill) return;
       var range = quill.getSelection(true);
       quill.format(name, value, 'user');
-      if (name !== 'align' && !range.length && quill.getText().trim()) {
+      if (name !== 'align' && name !== 'qlvalign' && !range.length && quill.getText().trim()) {
         say('This applies to what you type next. To change text that\u2019s there, select it first (Ctrl+A for all).');
       }
       showFormat(name, value);
@@ -606,6 +610,7 @@
       press('italic', format.italic === true);
       press('underline', format.underline === true);
       ['left', 'center', 'right'].forEach(function(a) { press(a, one(format.align, 'left') === a); });
+      press('middle', format.qlvalign === 'middle');
       var single = !!(info && info.single);
       press('fill', !single && one(format.qlstyle, 'fill') === 'fill', single);
       press('outline', !single && format.qlstyle === 'outline', single);
@@ -619,6 +624,7 @@
     ['left', 'center', 'right'].forEach(function(a) {
       section.querySelector('#qlt-' + a).addEventListener('click', function() { applyFormat('align', a === 'left' ? false : a); });
     });
+    section.querySelector('#qlt-middle').addEventListener('click', function() { applyFormat('qlvalign', this.getAttribute('aria-pressed') === 'true' ? false : 'middle'); });
     ['fill', 'outline'].forEach(function(s) {
       section.querySelector('#qlt-' + s).addEventListener('click', function() { applyFormat('qlstyle', s); });
     });
@@ -796,6 +802,7 @@
     try {
       HELP_TOPICS.text = { name: 'Text', notes: [
         'Type in the box. Select words to give them their own <strong>font</strong>, <strong>Letter Height</strong>, bold, italic, underline or style. With only a cursor, a change applies to what you type next; Ctrl+A selects everything.',
+        '<strong>Centre up and down</strong>, beside the alignment, centres letters of different heights in a line on the tallest, as in a monogram, instead of standing them on one baseline.',
         '<strong>Single line</strong> fonts are drawn with one stroke of the beam, the quickest for labels. Other fonts are <strong>Fill</strong> (engraved solid) or <strong>Outline</strong> (their edges traced).',
         '<strong>Fill Settings</strong>, in the Laser column, has <strong>Line Interval</strong> and <strong>Lines per Inch</strong>, two ways of saying how close the lines run (254 to the inch is 0.1 mm apart; fewer is faster and lighter), Bi-directional Fill, Cross-Hatch, Overscanning, Scan Angle and what is filled together, as in LightBurn.',
         'Under <strong>Overscan</strong>, Fill Settings says how much this machine needs to be at the Feed Rate when it starts to burn, worked out from its acceleration (grblHAL&rsquo;s <kbd>$120</kbd> and <kbd>$121</kbd>), with a button that sets it. With too little, a line starts and ends slower than the speed set; <kbd>M4</kbd> lowers the power to match, so it burns evenly, but the job runs slower than it says.',

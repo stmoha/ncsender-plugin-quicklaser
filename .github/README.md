@@ -71,7 +71,7 @@ The time each tab shows is worked out from its program as grblHAL runs it: each 
 Type in the box and format it as in a word processor. Select words to give them their own font, size and style; with only a cursor, a change applies to what you type next (Ctrl+A selects everything). The preview has rulers from X0 Y0 and shows the width and height of the result.
 
 - **Fonts:** the menu shows each name in its own font. Four single-line fonts, drawn with one stroke of the beam and the quickest for labels, and twelve outline fonts (sans, serif, monospace, script and stencil). **Add font** takes a `.ttf`, `.otf` or `.woff` file of your own; it is kept in that browser only.
-- **Letter Height** is the height of the capitals. Also bold, italic, underline, alignment, line and letter spacing, and an angle for the whole text.
+- **Letter Height** is the height of the capitals. Also bold, italic, underline, alignment, line and letter spacing, and an angle for the whole text. **Centre up and down** centres letters of different heights in a line on the tallest, as a monogram has them, instead of standing them on one baseline.
 - **Fill** engraves letters solid, with the Fill settings above. **Outline** traces their edges, merging letters that overlap.
 - Pick which point of the text is at X0 Y0, then offset it.
 - Fill and lines use the same Laser Power and Feed Rate. The Text program uses `M4`, so the power follows the speed and corners do not burn deeper.
